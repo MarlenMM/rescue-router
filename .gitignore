@@ -1,0 +1,29 @@
+# Track project source, static viewer, splits, experiments, and documentation.
+# Datasets, checkpoints, prediction caches, and generated viewer builds live outside git
+# ($RR_DATA, results/, docs/, _site/).
+/*
+!/.gitignore
+!/.gitattributes
+!/media/
+!/README.md
+!/LICENSE
+!/CITATION.cff
+!/MODEL_CARD.md
+!/DATA.md
+!/requirements.txt
+!/requirements-gpu.txt
+!/pyproject.toml
+!/uv.lock
+!/.pre-commit-config.yaml
+!/.github/
+!/src/
+!/app/
+!/splits/
+!/supports/
+!/demo/
+!/experiments/
+__pycache__/
+*.pyc
+.DS_Store
+/docs/
+/_site/

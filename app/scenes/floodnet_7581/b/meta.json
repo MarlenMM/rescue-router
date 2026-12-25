@@ -1,0 +1,96 @@
+{
+ "id": "7581",
+ "dataset": "floodnet",
+ "run": "baseline_deeplabv3_r50_50shot_s0_ens3_tta",
+ "decode": {
+  "tau": [
+   0.6,
+   0.65,
+   0.35,
+   0.2,
+   0.3
+  ]
+ },
+ "caption": "",
+ "size": [
+  768,
+  576
+ ],
+ "photo_px": [
+  1024,
+  768
+ ],
+ "class_names": [
+  "road clear",
+  "road flooded",
+  "building flooded",
+  "building dry",
+  "water"
+ ],
+ "class_colors": [
+  [
+   46,
+   204,
+   64
+  ],
+  [
+   0,
+   116,
+   217
+  ],
+  [
+   230,
+   40,
+   40
+  ],
+  [
+   245,
+   180,
+   0
+  ],
+  [
+   0,
+   31,
+   120
+  ]
+ ],
+ "iou": {
+  "road clear": null,
+  "road flooded": 0.804,
+  "building flooded": 0.872,
+  "building dry": null,
+  "water": null
+ },
+ "miou": 0.838,
+ "n_buildings": 17,
+ "status_pred": {
+  "TRUCK": 11,
+  "BOAT": 1,
+  "FOOT": 4,
+  "ISOLATED": 1
+ },
+ "status_gt": {
+  "TRUCK": 11,
+  "BOAT": 0,
+  "FOOT": 6,
+  "ISOLATED": 0
+ },
+ "n_disagree": 2,
+ "tiers_pred": {
+  "CONFIDENT_TRUCK": 11,
+  "PROBABLE_TRUCK": 0,
+  "BOAT": 1,
+  "FOOT": 4,
+  "ISOLATED": 1
+ },
+ "tier_stats": {
+  "cautious_gate": 0.05,
+  "tuned_gate": 0.3,
+  "confident": 0.9944598337950139,
+  "probable": 0.8243243243243243
+ },
+ "m_per_cell": 0.69,
+ "scale_source": "11 labelled cars",
+ "model": "b",
+ "model_name": "DeepLabV3 ensemble"
+}

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rescue Router</title>
+<meta name="description" content="Research demo of flood mapping from drone photos and simulated access by truck, boat and foot. 200 test photos from two hurricanes; try your own photo in the browser.">
+<link rel="canonical" href="https://marlenmm.github.io/rescue-router/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rescue Router: flood maps and rescue routes from drone photos">
+<meta property="og:description" content="Research demo of flood mapping from drone photos and simulated access by truck, boat and foot.">
+<meta property="og:url" content="https://marlenmm.github.io/rescue-router/">
+<meta property="og:image" content="https://marlenmm.github.io/rescue-router/og.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M10 44h44' stroke='%2322d3ee' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M14 34l12-14 10 10 14-12' fill='none' stroke='%23f8fafc' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<!-- Leaflet 1.9.4, vendored from unpkg (same bytes as the CDN files: the integrity hashes are the published ones) -->
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="map" data-i18n-attr="aria-label:" aria-label="Drone photo with flood map"></div>
+
+<header class="title card">
+  <div class="title-actions">
+    <a class="lang-btn" id="repoLink" href="https://github.com/MarlenMM/rescue-router" target="_blank" rel="noopener" data-i18n-attr="title:" title="Source code on GitHub">GitHub</a>
+    <button id="langBtn" class="lang-btn" aria-label="한국어 / English">한국어</button>
+  </div>
+  <h1>Rescue Router</h1>
+  <p class="research" data-i18n>Research simulation only. Do not use for rescue decisions.</p>
+  <p id="caption" data-i18n>Loading…</p>
+</header>
+
+<div class="dock" id="dock">
+  <section id="routeCard" class="route-card card" hidden aria-live="polite"></section>
+  <div class="counter card" id="counter" aria-live="polite"></div>
+</div>
+
+<div class="swipe" id="swipe" hidden>
+  <div class="swipe-line"></div>
+  <button class="swipe-handle" id="swipeHandle" data-i18n-attr="aria-label:" aria-label="Drag to compare the prediction and the labelled map">⟷</button>
+  <span class="swipe-tag left" data-i18n>Prediction</span><span class="swipe-tag right" data-i18n>Labelled map</span>
+</div>
+
+<aside class="panel card" id="panel">
+  <button class="sheet-toggle" id="sheetToggle" aria-expanded="true" aria-controls="panelBody">
+    <span class="grip"></span><span class="sheet-label" data-i18n>Controls</span>
+  </button>
+  <div class="panel-body" id="panelBody">
+    <section>
+      <h2 data-i18n>Showcase</h2>
+      <div class="scenes" id="scenes"></div>
+      <h2 class="sub" data-i18n>All test photos</h2>
+      <div class="browse-bar">
+        <button id="prevScene" data-i18n-attr="aria-label:|title:" class="nav" aria-label="Previous photo" title="Previous photo (P)">‹</button>
+        <div class="seg ds" role="radiogroup" aria-label="Dataset" data-i18n-attr="aria-label:">
+          <button role="radio" data-ds="floodnet" aria-checked="true">FloodNet</button>
+          <button role="radio" data-ds="rescuenet" aria-checked="false">RescueNet</button>
+        </div>
+        <button id="nextScene" data-i18n-attr="aria-label:|title:" class="nav" aria-label="Next photo" title="Next photo (N)">›</button>
+      </div>
+      <label class="row sort"><span data-i18n>Sort</span> <select id="sortScenes" data-i18n-attr="aria-label:" aria-label="Sort the test photos">
+        <option value="id" data-i18n>by photo id</option>
+        <option value="cut" data-i18n>most houses cut off</option>
+        <option value="dis" data-i18n>most disagreements</option>
+        <option value="iou" data-i18n>lowest mean IoU</option>
+        <option value="models" data-i18n>models disagree most</option>
+      </select></label>
+      <div class="all" id="allScenes" data-i18n-attr="aria-label:" role="list" aria-label="Test photos"></div>
+      <h2 class="sub" data-i18n>Your photo</h2>
+      <button class="link-btn" id="uploadBtn" data-i18n>Try your own drone photo</button>
+      <input type="file" id="uploadFile" accept="image/*" hidden>
+      <p class="model" id="uploadStatus" aria-live="polite" data-i18n>A small model runs in this browser: the photo never leaves your computer (first use downloads 27 MB).</p>
+      <h2 class="sub"><span data-i18n>Model</span> <span class="h2-note" id="modelNote"></span></h2>
+      <div class="seg models" role="radiogroup" aria-label="Model" aria-keyshortcuts="M" data-i18n-attr="aria-label:">
+        <button role="radio" data-model="a" aria-checked="true" data-i18n-attr="title:" title="Chameleon: few-shot generalist with 30 validation photos for threshold tuning">Chameleon</button>
+        <button role="radio" data-model="b" aria-checked="false">DeepLabV3</button>
+      </div>
+      <p class="model" id="model"></p>
+      <button id="copyLink" class="link-btn" data-i18n>Copy scene link</button>
+    </section>
+
+    <section>
+      <h2 data-i18n>Map</h2>
+      <div class="seg" role="radiogroup" aria-label="Map source" data-i18n-attr="aria-label:">
+        <button role="radio" data-src="pred" aria-checked="true" data-i18n>Prediction</button>
+        <button role="radio" data-src="gt" data-i18n-attr="title:" aria-checked="false" title="The same router on the human labels" data-i18n>Labelled map</button>
+        <button role="radio" data-src="swipe" aria-checked="false" data-i18n>Swipe</button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Overlay" data-i18n-attr="aria-label:">
+        <button role="radio" data-layer="classes" aria-checked="true" data-i18n>Classes</button>
+        <button role="radio" data-layer="pwet" data-i18n-attr="title:" aria-checked="false" title="The model's water probability per cell (prediction only)" data-i18n>Water probability</button>
+      </div>
+      <div class="pwet-legend" id="pwetLegend" hidden>
+        <div class="ramp" id="pwetRamp"></div>
+        <p id="pwetText"></p>
+      </div>
+      <label class="row"><input type="checkbox" id="tClasses" checked> <span data-i18n>Overlay</span> <input type="range" id="opacity" data-i18n-attr="aria-label:" min="0" max="100" value="60" aria-label="Overlay opacity"></label>
+      <label class="row"><input type="checkbox" id="tStatus" checked> <span data-i18n>House status</span></label>
+      <label class="row"><input type="checkbox" id="tDisagree"> <span data-i18n>Disagreements with the labelled map</span> <span class="pill" id="nDisagree">0</span></label>
+      <label class="row"><input type="checkbox" id="tBase" checked> <span data-i18n>Entry points</span></label>
+      <label class="row"><input type="checkbox" id="tRisk" checked> <span data-i18n>Risk-aware truck (avoid likely water)</span></label>
+      <label class="row"><input type="checkbox" id="tCb"> <span data-i18n>Colour-blind palette</span></label>
+    </section>
+
+    <section>
+      <h2><span data-i18n>Houses</span> <span class="h2-note" id="housesNote"></span></h2>
+      <div class="houses" id="houses" data-i18n-attr="aria-label:" role="listbox" aria-label="Houses in this photo: arrow keys to move, Enter to simulate a route"></div>
+      <button id="csvHouses" data-i18n-attr="title:" class="link-btn" title="Every house of this photo with its status, tier, minutes and metres per mode (prediction; labelled map alongside)" data-i18n>Download house list (CSV)</button>
+      <button id="printBrief" data-i18n-attr="title:" class="link-btn" title="Print the map, route and predicted house list. Page count varies by scene." data-i18n>Print briefing (map + house list)</button>
+    </section>
+
+    <section>
+      <h2 data-i18n>Entry point</h2>
+      <p class="entry-mode"><span data-i18n>Rescue team enters:</span> <span id="entryMode"></span></p>
+      <div class="btns">
+        <button id="entryPick" aria-pressed="false" data-i18n>Choose on map</button>
+        <button id="entryAuto" data-i18n>Auto</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-i18n>Legend</h2>
+      <ul class="legend" id="legend"></ul>
+      <ul class="legend">
+        <li><span class="badge truck"></span><span data-i18n>Truck predicted under both settings</span></li>
+        <li><span class="badge check"></span><span data-i18n>Truck predicted under the normal setting only</span></li>
+        <li><span class="badge boat"></span><span data-i18n>Boat needed</span></li>
+        <li><span class="badge foot"></span><span data-i18n>Last stretch on foot</span></li>
+        <li><span class="badge isolated"></span><span data-i18n>No route found</span></li>
+        <li><span class="line truckline"></span><span data-i18n>Truck</span> <span class="line boatline"></span><span data-i18n>Boat</span> <span class="line footline"></span><span data-i18n>Foot</span></li>
+        <li><span class="line ghostline"></span><span data-i18n>Route on the other map, when they disagree</span></li>
+        <li><span class="sq base"></span><span data-i18n>Entry point (truck or boat)</span></li>
+      </ul>
+    </section>
+
+    <section class="about">
+      <h2 data-i18n>About</h2>
+      <p data-i18n-html="About text">Both datasets open on <b>Chameleon</b>. The switch shows the <b>DeepLabV3 ensemble</b> (three ResNet-50
+        networks with flipped views). They map five classes using the same training photos, 50 for FloodNet or 20 for
+        RescueNet, plus 30 validation photos per dataset to tune thresholds. On saved scenes human labels supply the
+        houses and automatic entry point. The labelled map runs the same router on those labels. It cannot establish
+        real access.</p>
+      <p data-i18n-html="About confidence">The router simulates travel by truck, boat and foot on a 4×4-pixel grid. Off-road truck access requires
+        estimated wetness below 30% (cautious setting 5%) on FloodNet or 20% (cautious setting 15%) on RescueNet. The
+        confident tier means both settings predict truck access. On the 100 FloodNet test photos, the labelled-map
+        router agreed for 208/208 such houses with Chameleon and 359/361 with DeepLabV3. Times and distances are
+        estimates.</p>
+      <p data-i18n-html="About numbers">On all 448 FloodNet test photos Chameleon scored 0.507 mIoU and DeepLabV3 scored 0.617. Among predicted truck
+        accesses, the labelled-map router disagreed in 11.1% and 6.8% of cases respectively. FloodNet Phase 2 used
+        100 additional validation photos alongside the original 30 to select routing gates and model combinations. On
+        the 100 RescueNet test photos the scores were 0.421 and 0.373 respectively.</p>
+      <p data-i18n-html="About browse">Browse 100 test photos per dataset. Orange counts show houses predicted to be cut off from truck access. Pink
+        dots flag disagreements with the labelled map. Links to saved scenes include the photo, model, house, entry
+        point, map mode, layer and truck risk setting. Opacity, marker visibility, zoom and swipe position are
+        omitted.</p>
+      <p data-i18n-html="About upload">Your own photo stays in this browser. LR-ASPP-MobileNetV3 estimates the map, houses and entry point. It
+        learned from 50 labelled FloodNet photos and 1,395 more with labels predicted by DeepLabV3. Its tuned
+        full-test mIoU was 0.601. Local photos cannot be shared by link.</p>
+      <p data-i18n-html="About source">Source code, the evaluation splits and how every number was measured:
+        <a href="https://github.com/MarlenMM/rescue-router" target="_blank" rel="noopener">github.com/MarlenMM/rescue-router</a>.
+        A research demonstration, not a tool for operational rescue decisions.</p>
+    </section>
+  </div>
+</aside>
+
+<div id="briefing" class="briefing" aria-hidden="true"></div>
+
+<script src="vendor/leaflet/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

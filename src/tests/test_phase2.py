@@ -1,0 +1,206 @@
+"""Phase 2 tooling tests: run-name parsing, seed x draw variance split, prior matching, decode floor, and leak guards."""
+
+import os
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import phase2_report as P2  # noqa: E402
+
+
+def test_parse_run_names():
+    assert P2.parse('floodnet_50shot_s0_stratified') == dict(dataset='floodnet', shot=50, seed=0, draw=0, sel='stratified', tag='')
+    assert P2.parse('floodnet_50shot_s1_stratified_sup2') == dict(dataset='floodnet', shot=50, seed=1, draw=2, sel='stratified', tag='')
+    assert P2.parse('floodnet_100shot_s0_stratified_es50') == dict(dataset='floodnet', shot=100, seed=0, draw=0, sel='stratified', tag='es50')
+
+
+def test_parse_rescuenet():
+    assert P2.parse('rescuenet_20shot_s0_stratified_p2')['dataset'] == 'rescuenet'
+
+
+def test_anova_recovers_row_and_column_effects():
+    draw = np.array([0.0, 0.03, -0.03])[:, None]          # strong support-draw effect
+    seed = np.array([0.0, 0.0, 0.0])[None, :]             # no training-seed effect
+    v = P2.anova2(0.5 + draw + seed)
+    assert abs(v['sd_draw'] - 0.03) < 1e-9 and v['sd_seed'] == 0.0 and v['sd_rest'] < 1e-12
+    v = P2.anova2(0.5 + np.zeros((3, 1)) + np.array([[0.0, 0.02, -0.02]]))    # seed effect only
+    assert v['sd_draw'] == 0.0 and abs(v['sd_seed'] - 0.02) < 1e-9
+
+
+def test_prior_match_hits_the_target_shares():
+    from prior_decode import match, shares
+    rng = np.random.default_rng(0)
+    probs = [rng.random((5, 24, 32)).astype(np.float32) for _ in range(4)]
+    prior = np.array([0.1, 0.05, 0.05, 0.05, 0.15, 0.6])
+    tau, loss = match(probs, prior)
+    got = shares(probs, tau)
+    assert np.abs(got - prior).max() < 0.03, (got, prior)
+
+
+def test_argmax_decode_for_softmax_baselines():
+    from rr.final_decode import decode_photo
+    P = np.zeros((5, 2, 2), np.float32)
+    P[0, 0, 0], P[4, 0, 1] = 0.45, 0.6          # clear road .45 < other .55 -> other; water .6 > other .4 -> water
+    P[1, 1, 0], P[2, 1, 0] = 0.3, 0.4           # flooded building .4 > other .3 > flooded road .3 -> flooded building
+    cls = decode_photo(P, {'argmax': True})
+    assert cls[0, 0] == 5 and cls[0, 1] == 4 and cls[1, 0] == 2 and cls[1, 1] == 5
+
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RESULTS = os.path.join(REPO, 'results', 'kaggle_v2', 'rr')
+
+
+def test_run_decode_reproduces_the_reference_thresholds(tmp_path):
+    """regression: the Phase 2 decode chain on the reference Chameleon val30 cache gives its published thresholds"""
+    import subprocess
+    from rr.paths import RR_DATA
+    src = os.path.join(RESULTS, 'preds', 'floodnet_50shot_s0_stratified_floodnet_val_tune30.npz')
+    if not (os.path.exists(src) and os.path.isdir(RR_DATA)):
+        pytest.skip('needs the prediction caches and the data')
+    (tmp_path / 'preds').mkdir()
+    os.symlink(src, tmp_path / 'preds' / os.path.basename(src))
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    subprocess.run([sys.executable, os.path.join(here, 'run_decode.py'), '--results', str(tmp_path), '--run',
+                    'floodnet_50shot_s0_stratified', '--workers', '4'], check=True, capture_output=True)
+    import json
+    d = json.load(open(tmp_path / 'decode' / 'floodnet_50shot_s0_stratified.json'))
+    assert d['chosen']['tau'] == [0.25, 0.25, 0.45, 0.1, 0.15]
+    assert abs(d['val30']['chosen_no_sam']['miou'] - 0.5163) < 5e-4
+
+
+def test_baseline_run_names_round_trip():
+    """baseline_seg.run_id and baseline_report.parse agree on every variant (draws, seeds, tags, flips, datasets)"""
+    from argparse import Namespace
+    import baseline_report as BR
+    import baseline_seg as BS
+    for kw in (dict(), dict(seed=1, support_seed=0), dict(dataset='rescuenet', shot=20), dict(pseudo='x'),
+               dict(arch='lraspp_mbv3', pseudo='x'), dict(shot=0), dict(support_seed=2)):
+        a = Namespace(**{**dict(arch='deeplabv3_r50', dataset='floodnet', shot=50, seed=0, support_seed=-1, tag='',
+                                pseudo=''), **kw})
+        run = BS.run_id(a)
+        for tta in ('', '_tta'):
+            p = BR.parse(run + tta)
+            assert p, run + tta
+            assert (p['arch'], p['dataset'], p['k'], p['seed']) == (a.arch, a.dataset, a.shot, a.seed)
+            assert p['draw'] == (a.seed if a.support_seed < 0 else a.support_seed)
+            assert p['tag'] == ('st' if a.pseudo else '') and p['tta'] == bool(tta)
+    assert BS.run_id(Namespace(arch='deeplabv3_r50', dataset='floodnet', shot=50, seed=0, support_seed=-1, tag='',
+                               pseudo='')) == 'baseline_deeplabv3_r50_50shot_s0'
+
+
+def test_subset_cache_keeps_photos_and_order(tmp_path):
+    """eval100 cut from a full-test cache: the split file's order, the same bytes per photo"""
+    from rr.paths import RR_DATA
+    import subset_cache as SC
+    ids_full = open(os.path.join(REPO, 'splits', 'floodnet_test_full.txt')).read().split()
+    if not os.path.isdir(os.path.join(RR_DATA, 'floodnet_r768', 'test', 'labels')):
+        pytest.skip('needs the data')
+    rng = np.random.default_rng(0)
+    probs = rng.integers(0, 256, (len(ids_full), 5, 4, 4), dtype=np.uint8)
+    (tmp_path / 'preds').mkdir()
+    src = tmp_path / 'preds' / 'floodnet_5shot_s0_stratified_p2_floodnet_test_full_fp16.npz'
+    np.savez_compressed(src, probs=probs, ids=np.array(ids_full), cm=np.zeros((6, 6), np.int64))
+    import PIL.Image
+    orig = PIL.Image.open
+    PIL.Image.open = lambda f, *a, **k: orig(f, *a, **k).resize((4, 4), PIL.Image.NEAREST)    # labels at the toy size
+    try:
+        out, res = SC.subset(str(src), 'floodnet_test_eval100')
+    finally:
+        PIL.Image.open = orig
+    assert os.path.basename(out) == 'floodnet_5shot_s0_stratified_p2_floodnet_test_eval100_fp16.npz'
+    z = np.load(out)
+    ev = open(os.path.join(REPO, 'splits', 'floodnet_test_eval100.txt')).read().split()
+    assert list(z['ids']) == ev and res['n_images'] == 100
+    pos = {i: k for k, i in enumerate(ids_full)}
+    assert all(np.array_equal(z['probs'][k], probs[pos[i]]) for k, i in enumerate(ev))
+
+
+def test_self_training_batches_mix_labelled_and_pseudo():
+    import torch
+    import baseline_seg as BS
+    lab = [(torch.zeros(3, 40, 40, dtype=torch.uint8), torch.zeros(40, 40, dtype=torch.uint8))]
+    pse = [(torch.full((3, 40, 40), 255, dtype=torch.uint8), torch.full((40, 40), 5, dtype=torch.uint8))]
+    x, y = next(BS.mixed(lab, pse, 32, 8, 4, np.random.default_rng(0)))
+    assert x.shape == (8, 3, 32, 32) and y.dtype == torch.int64
+    assert (y[:4] == 0).all() and (y[4:] == 5).all()
+
+
+def test_decode_floor_lets_few_shot_runs_tune():
+    """run_decode's floor = min(P_MIN, own tau-0.5 drivable precision): with the fixed .567 floor a few-shot run whose
+    drivable precision is .3 everywhere could never leave tau .5 (amendment 1, item 5)"""
+    import postproc_sweep as PS
+
+    def scorer(drv):
+        def S(kind, tau):
+            return dict(miou=-sum((t - 0.2) ** 2 for t in tau), drivable_precision=drv)   # best at tau = .2 everywhere
+        return S
+    low = scorer(0.3)
+    assert PS.tune_tau(low)[0] == [0.5] * 5                                   # the fixed floor freezes it
+    tau, _ = PS.tune_tau(low, floor=min(PS.P_MIN, low('tau', [0.5] * 5)['drivable_precision']))
+    assert tau == [0.2] * 5
+    high = scorer(0.9)                                                         # 50-shot-like: both rules agree
+    assert PS.tune_tau(high)[0] == PS.tune_tau(high, floor=min(PS.P_MIN, 0.9))[0] == [0.2] * 5
+
+
+def test_model_choice_rule():
+    """ensemble.choose_best: best pooled score; ties -> fewer labels, then the simpler (earlier) candidate"""
+    from ensemble import choose_best
+    order = ['chameleon', 'b argmax', 'w=0.0 b', 'w=0.5 b']
+    labels = {'chameleon': 80, 'b argmax': 50, 'w=0.0 b': 80, 'w=0.5 b': 80}
+    assert choose_best(order, {'chameleon': .52, 'b argmax': .50, 'w=0.0 b': .51, 'w=0.5 b': .515}, labels) == 'chameleon'
+    assert choose_best(order, {'chameleon': .52, 'b argmax': .52, 'w=0.0 b': .52, 'w=0.5 b': .5}, labels) == 'b argmax'
+    assert choose_best(order, {'chameleon': .52, 'b argmax': .5, 'w=0.0 b': .5, 'w=0.5 b': .52}, labels) == 'chameleon'
+    assert choose_best(order, {'chameleon': .5, 'b argmax': .5, 'w=0.0 b': .5200001, 'w=0.5 b': .52}, labels) == 'w=0.0 b'
+
+
+def test_env_check_passes_the_same_predictions_and_stops_on_drift(tmp_path):
+    """src/env_check.py compares 4x4 block means against a reference cache and flags drift."""
+    import env_check as E
+    rng = np.random.default_rng(0)
+    probs = rng.integers(0, 256, (4, 5, 16, 24), dtype=np.uint8)
+    ids = np.array(['7001', '7002', '7003', '7004'])
+    ref_cache = tmp_path / 'published.npz'
+    np.savez_compressed(ref_cache, probs=probs, ids=ids)
+    ref = E.make_ref(str(ref_cache), 3)
+    assert ref['blocks'].shape == (3, 5, 4, 6) and list(ref['ids']) == ['7001', '7002', '7003']
+    same = tmp_path / 'same.npz'
+    np.savez_compressed(same, probs=np.clip(probs[:3].astype(int) + rng.integers(-2, 3, probs[:3].shape), 0, 255).astype(np.uint8), ids=ids[:3])
+    assert E.compare(ref, str(same))[0]                   # +-2/255 noise: same environment
+    drift = tmp_path / 'drift.npz'
+    np.savez_compressed(drift, probs=np.clip(probs[:3].astype(int) + 12, 0, 255).astype(np.uint8), ids=ids[:3])
+    assert not E.compare(ref, str(drift))[0]
+
+
+def test_model_choice_candidates_are_ordered_simpler_first():
+    """ensemble.candidate_order orders single networks before seed ensembles (amendment 3)."""
+    import ensemble
+    runs = ['baseline_deeplabv3_r50_50shot_s0_ens3_tta', 'baseline_lraspp_mbv3_50shot_s0_st', 'baseline_deeplabv3_r50_50shot_s0_tta',
+            'baseline_deeplabv3_r50_50shot_s0_ens3', 'baseline_deeplabv3_r50_50shot_s0', 'baseline_deeplabv3_r50_50shot_s0_st_tta',
+            'baseline_deeplabv3_mbv3_50shot_s0_st', 'baseline_deeplabv3_r50_50shot_s0_st']
+    assert sorted(runs, key=ensemble.candidate_order) == ensemble.REGISTERED
+
+
+def test_supports_never_overlap_tuning_photos():
+    """rr.runs.check_supports refuses RescueNet draws 1-2 (they hold val30 photos); every draw a run uses passes"""
+    from rr.runs import check_supports
+    splits = os.path.join(REPO, 'splits')
+
+    def draw(ds, d, k):
+        return open(os.path.join(REPO, 'supports', f'{ds}_stratified_s{d}.txt')).read().split()[:k]
+    for ds, d in (('floodnet', 0), ('floodnet', 1), ('floodnet', 2), ('rescuenet', 0), ('rescuenet', 3), ('rescuenet', 4)):
+        check_supports(ds, draw(ds, d, 100), splits)
+    for d in (1, 2):
+        with pytest.raises(SystemExit):
+            check_supports('rescuenet', draw('rescuenet', d, 20), splits)
+
+
+def test_baseline_avg_takes_only_real_splits():
+    """baseline_avg: the glob of run ..._s0 also matches ..._s0_tta_<split> and ..._s0_ft50_<split>; only real split
+    files count."""
+    import baseline_avg as BA
+    pre = 'baseline_deeplabv3_r50_rescuenet_20shot_s0_'
+    files = [f'/x/preds/{pre}{s}.npz' for s in ('rescuenet_test_full', 'tta_rescuenet_test_full', 'ft50_rescuenet_val_tune30',
+                                                'sup3_rescuenet_test_eval100', 'rescuenet_val_tune30')]
+    assert BA.splits_of(files, pre) == ['rescuenet_test_full', 'rescuenet_val_tune30']

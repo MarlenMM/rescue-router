@@ -1,0 +1,16 @@
+# GPU environment for Chameleon fine-tuning and inference (src/finetune.py, predict.py, infer_sweep.py,
+# select_ckpt.py, probe.py, gradio_app.py --live). Tested on NVIDIA T4 (16 GB) with PyTorch 2.11+cu128/cu130.
+# Install alongside the existing PyTorch and NumPy build in the GPU image:
+#   pip install -r requirements-gpu.txt "numpy==$(python -c 'import numpy; print(numpy.__version__)')"
+# Also requires the Chameleon repository (https://github.com/GitGyun/chameleon) and a meta-trained
+# generalist.ckpt checkpoint (runtime compatibility shims are applied automatically by src/rr/compat.py).
+pytorch_lightning==2.4.0
+timm==0.6.13
+easydict
+einops
+scikit-image
+pycocotools
+fastremap
+numba
+flow_vis
+segment-anything==1.0

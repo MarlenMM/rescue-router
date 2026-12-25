@@ -1,0 +1,52 @@
+[project]
+name = "rescue-router"
+version = "1.0.0"
+description = "Flood maps from 50 labelled drone photos and truck / boat / on-foot rescue routes to every house"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+# CPU environment for the viewer, released baselines and core tests. GPU Chameleon jobs use requirements-gpu.txt.
+# The experimental ONNX exporter and browser regression have extra dependencies listed in the README.
+dependencies = [
+    "numpy==2.5.3",
+    "opencv-python-headless==5.1.0.95",
+    "scipy==1.18.1",
+    "scikit-image==0.26.0",
+    "matplotlib==3.11.2",
+    "pillow==12.3.0",
+    "gradio==6.29.1",
+    "gradio_client==2.7.2",
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+    "segment-anything==1.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "ruff==0.17.0", "pre-commit==4.3.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["chameleon", "results", "docs", "_site", "app"]
+
+[tool.ruff.lint]
+# pyflakes + syntax-level pycodestyle errors
+select = ["E4", "E7", "E9", "F"]
+# house style: short lambdas, `l` for labels, `a; b` pairs on one line
+ignore = ["E401", "E702", "E731", "E741"]
+
+# CPU-only torch wheels on Linux (CI); macOS wheels from PyPI are CPU/MPS already
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

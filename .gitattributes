@@ -1,0 +1,2 @@
+# GitHub language statistics: exclude vendored third-party browser libraries.
+app/vendor/** linguist-vendored=true

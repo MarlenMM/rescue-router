@@ -1,0 +1,17 @@
+# CPU environment for the viewer, released baselines and core tests. GPU Chameleon jobs use requirements-gpu.txt.
+# The experimental ONNX exporter and browser regression have extra dependencies listed in the README.
+# Tested with Python 3.12 on macOS; Node.js 22.24.0 for the JS router parity test (node --test).
+numpy==2.5.3
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
+scikit-image==0.26.0
+matplotlib==3.11.2
+pillow==12.3.0
+pytest==9.1.1
+gradio==6.29.1
+gradio_client==2.7.2
+# SAM building-outline refinement (CPU works, ~1 s/photo; weights: sam_vit_b_01ec64.pth from
+# https://dl.fbaipublicfiles.com/segment_anything/, set RR_SAM_WEIGHTS or put it in ~/rr_data/weights/)
+torch==2.14.1
+torchvision==0.29.1
+segment-anything==1.0

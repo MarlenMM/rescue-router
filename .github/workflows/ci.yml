@@ -1,0 +1,28 @@
+# CPU checks on every push and pull request. Tests requiring local datasets or prediction caches skip automatically;
+# the JS router parity test checks all 200 committed viewer scenes across both models (400 scene x model pairs).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked
+      - run: uv run ruff check src experiments media
+      - run: uv run pytest -q
+  js-router-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test app/test/router.test.mjs app/test/i18n.test.mjs app/test/scenebuild.test.mjs
