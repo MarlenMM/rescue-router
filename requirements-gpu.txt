@@ -4,6 +4,8 @@
 #   pip install -r requirements-gpu.txt "numpy==$(python -c 'import numpy; print(numpy.__version__)')"
 # Also requires the Chameleon repository (https://github.com/GitGyun/chameleon) and a meta-trained
 # generalist.ckpt checkpoint (runtime compatibility shims are applied automatically by src/rr/compat.py).
+# The 2.97 GB checkpoint file used here and two helper modules, starter_utils and downstream.custom, are not in
+# the upstream repository or its download folder, so these steps do not run from public files alone.
 pytorch_lightning==2.4.0
 timm==0.6.13
 easydict
