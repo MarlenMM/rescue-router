@@ -90,6 +90,7 @@ const KO = {
   'flooded building': '침수 건물', 'dry building': '미침수 건물', 'intact building': '온전한 건물', 'damaged building': '피해 건물',
   'Unreachable by road': '도로로 도달 불가', 'houses': '가구', 'by boat': '보트', 'no route ': '경로 없음',
   'more look truck-reachable: check first': '가구는 트럭 가능해 보임: 먼저 확인',
+  'more looks truck-reachable: check first': '가구는 트럭 가능해 보임: 먼저 확인',
   'No houses in this photo': '이 사진에는 가구가 없습니다', 'Try the next photo: › (or the N key).': '다음 사진을 보세요: › (또는 N 키).',
   'No entry point in this photo: choose one': '이 사진에는 진입 지점이 없습니다: 직접 고르세요',
   'Tap a house to simulate a route.': '가구를 눌러 경로를 시뮬레이션하세요.',

@@ -1,4 +1,4 @@
-"""Shared colours and overlay helpers (PLAN Part A: green clear road, blue flooded road, red flooded
+"""Shared colours and overlay helpers (green clear road, blue flooded road, red flooded
 house, dark blue water; dry houses are amber, not grey, because grey vanished on grey roofs). Used by the figures and, later, the web-asset export.
 CPU only (NumPy + Pillow)."""
 

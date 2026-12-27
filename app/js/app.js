@@ -512,7 +512,7 @@ function drawCounter() {
     return `<div>${label ? `<div class="side">${t(label)}</div>` : ''}<div class="big">${M - n(TRUCK)} <small>/ ${M} ${t('houses')}</small></div>` +
       `<div class="split"><span><b>${n(BOAT)}</b> ${t('by boat')}</span><span><b>${n(FOOT)}</b> ${t('on foot')}</span>` +
       `${none ? `<span><b>${none}</b> ${t('no route')}</span>` : ''}</div>` +
-      (check ? `<div class="split check"><span><b>${check}</b> ${t('more look truck-reachable: check first')}</span></div>` : '') +
+      (check ? `<div class="split check"><span><b>${check}</b> ${check === 1 ? t('more looks truck-reachable: check first') : t('more look truck-reachable: check first')}</span></div>` : '') +
       (ns ? `<div class="split stops"><span>${LANG === 'ko' ? `트럭 정차 지점 <b>${ns}</b>곳 (${list} 가구)`
         : `truck stops at <b>${ns}</b> point${ns > 1 ? 's' : ''} (${list} houses)`}</span></div>` : '') +
       (side === 'pred' && nOther ? `<div class="split other"><span>${LANG === 'ko' ? `${MODEL[s.other.model].name}의 판단이 다른 가구 <b>${nOther}</b>곳`

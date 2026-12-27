@@ -3,11 +3,12 @@
 FloodNet test photos (CDLA-Permissive-1.0, 1024×768) that are **not** in eval100 (so the web viewer does not
 show them) and are **not** near-duplicates of the 50 support photos (`results/kaggle_v2/report/dupes/`). None
 was used in training. Reference counts below come from the Chameleon full-test routing evaluation
-(`results/routing/full/`, FloodNet 50-shot, tuned decode, router v3).
+(`results/routing/full/`, FloodNet 50-shot, tuned decode, router v3). The `results/` reports are not included
+in this repository.
 
 | File | Scene | Labelled Map (Truck / Boat / Foot / None) | Prediction | Houses Agreeing |
 |---|---|---|---|---|
-| `floodnet_7307.jpg` | **Flooded street (primary demo)** | 6 / 5 / 2 / 0 | 7 / 3 / 3 / 0 | 10 of 13 |
+| `floodnet_7307.jpg` | **Flooded street (primary demo)** | 6 / 5 / 2 / 0 | 7 / 4 / 2 / 0 | 11 of 13 |
 | `floodnet_6844.jpg` | Dry cul-de-sac, all by truck | 10 / 0 / 0 / 0 | 10 / 0 / 0 / 0 | 10 of 10 |
 | `floodnet_11483.jpg` | Higher, wider shot: river and a row of houses | 18 / 1 / 1 / 0 | 18 / 1 / 1 / 0 | 20 of 20 |
 

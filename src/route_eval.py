@@ -49,13 +49,13 @@ def main():
     ap.add_argument('--tau', type=float, default=0.5)
     ap.add_argument('--decode', default=None, help='JSON with per-channel "tau" (and "bias"), see decode_tune.py')
     ap.add_argument('--lams', default='5,0')
-    ap.add_argument('--offroad', type=float, default=R.DEFAULTS['offroad'], help='0 = roads only (strict §6.1)')
+    ap.add_argument('--offroad', type=float, default=R.DEFAULTS['offroad'], help='0 = roads only')
     ap.add_argument('--offroad_maxwet', type=float, default=None,
                     help='prediction grid only: off-road where p_wet < this (<0 = no gate; default: the dataset\'s)')
     ap.add_argument('--foot_cost', type=float, default=R.DEFAULTS['foot_cost'],
                     help='walking cost per cell after a truck or boat (<0 = no walking: the truck/boat router)')
     ap.add_argument('--point_vehicles', action='store_true',
-                    help='no vehicle widths, car closing, canopy or corner rule (the router before 6 Oct Batch 1)')
+                    help='no vehicle widths, car closing, canopy or corner rule (the router before the physical rules)')
     ap.add_argument('--router', default='{}', help='JSON overrides of router parameters (ablations), both maps')
     ap.add_argument('--router_pred', default='{}',
                     help='JSON overrides for the predicted map only (safety rules; the labelled-map reference unchanged)')

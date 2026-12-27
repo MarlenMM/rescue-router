@@ -16,8 +16,8 @@ between Chameleon and the supervised baselines.
 | Stranded-house F1 (router v3) | 0.817 | 0.752 |
 | False-safe rate (truck predicted, labelled-map router disagrees) | **0.068** (60/888) | 0.111 (105/949) |
 | Labelled-map agreement for confident truck predictions (eval100) | 99.4% (359/361) | 100% (208/208) |
-| Hardware, time per photo | CPU, ~4 s | GPU (T4), ~17 s |
-| Stability (5 training runs at 50 photos, eval100) | single network 0.555 ± 0.014 | 0.487 ± 0.054 |
+| Hardware, time per photo | CPU, about 12× one network | GPU (T4), ~17 s |
+| Stability (5 training runs at 50 photos, both with thresholds tuned on the same 30 photos, eval100) | single network 0.555 ± 0.014 | 0.487 ± 0.054 |
 
 The first three metrics use all 448 test photos. The confident tier requires truck access under both routing
 settings. Rates describe agreement on labelled scenes with the automatic entry and default costs; they are
@@ -25,10 +25,11 @@ not predictions of physical safety for individual houses.
 
 On **RescueNet**, the 20-shot Chameleon model scored 0.421 mIoU on 100 test photos and the DeepLabV3 ensemble
 scored 0.373 (paired difference −0.048 [−0.083, −0.014]; see [the RescueNet ensemble check](experiments/rescuenet_ensemble.py)).
-On the full RescueNet test, the unified Phase 2 recipe across three support draws gave 0.439 ± 0.037 for
-Chameleon (20 support + 30 tuning photos) and 0.396 ± 0.013 for a single DeepLabV3 (20 support photos).
-At the same total label budget, a 50-photo DeepLabV3 scored 0.479, using 30 additional photos from the
-support order while excluding the tuning set.
+On the full RescueNet test the ensemble (0.395) and the one-recipe Chameleon trained on the same 20 photos
+(0.396) were level (−0.001 [−0.019, +0.017]). Across three support draws, the unified Phase 2 recipe gave
+0.439 ± 0.037 for Chameleon (20 support + 30 tuning photos) and 0.396 ± 0.013 for a single DeepLabV3
+(20 support + 30 tuning photos; 0.388 ± 0.008 without tuning). At the same total label budget, a 50-photo
+DeepLabV3 scored 0.479, using 30 additional photos from the support order while excluding the tuning set.
 
 For saved scenes the same houses and automatic entry point come from human labels on both maps. The reference
 runs the same router on human pixel labels; neither the route nor actual access has been verified in the
@@ -71,7 +72,7 @@ own map, and the photo never leaves the browser.
 | Fine-tuning (support set) | 50 (`supports/floodnet_stratified_s0.txt`, first 50) | FloodNet train |
 | Checkpoint schedule, weight average, decode thresholds, guided filter, SAM mode, router gates | 30 (`splits/floodnet_val_tune30.txt`) | FloodNet val |
 
-An earlier [paired adoption rule](src/b13_final_check.py) required a statistically positive paired gain on
+An earlier [paired adoption rule](src/chameleon_refinement_test.py) required a statistically positive paired gain on
 the full FloodNet test before replacing the initial Chameleon checkpoint. Phase 2 later pooled 100 additional
 validation photos (`splits/floodnet_val_confirm100.txt`) with the original 30 to select routing gates and
 model combinations; those 100 photos were disjoint from Chameleon's training and tuning sets.
@@ -101,20 +102,20 @@ false-safe rate than Chameleon on the full test. The final row separately quanti
 labelling errors.
 
 **Phase 2 Summary (pre-registered, [`experiments/phase2/PROTOCOL.md`](experiments/phase2/PROTOCOL.md)).**
-- **Validation check (F2).** Chameleon mIoU moved from 0.516 on val30 to 0.502 on confirm100, within the
-  pre-registered 0.030 drop limit; this check cannot rule out overfitting.
+- **Validation check (F2).** Chameleon mIoU moved from 0.519 on val30 to 0.502 on confirm100 (0.516 to 0.499
+  before the SAM step), within the pre-registered 0.030 drop limit; this check cannot rule out overfitting.
 - **Training variance (A3, eval100).** Five 50-photo runs with the fixed recipe (support draws 0–2, training
   seeds 0–2) gave 0.487 ± 0.054; the reference run scored 0.519 on this subset, and one seed scored 0.396
   (normal training curve). The five matching DeepLabV3 runs gave 0.555 ± 0.014, leading in every run
-  (+0.032 to +0.152).
+  (+0.032 to +0.152). Both models used thresholds tuned on the same 30 photos.
 - **Learning curve with a unified recipe (full tests, DeepLabV3 − Chameleon; Chameleon also tuned on 30 labels).**
-  FloodNet 1 / 5 / 10 / 20 photos: −0.122 / −0.023 / −0.020 (inconclusive) / +0.028. RescueNet 5 / 10 / 20
-  photos: −0.008 (inconclusive) / −0.023 / −0.006 (draw 0) and −0.064 / −0.057 (draws 3, 4); 50 photos:
-  +0.060 (eval100). Intervals spanning zero are inconclusive. Under equal total label budgets, the RescueNet
-  baseline trained on 30 additional support photos and led at the compared budgets; that comparison does not
-  isolate the causal effect of tuning photos. The reference RescueNet 20-shot run (0.421 on eval100) used a
-  longer schedule with val30 checkpoint selection; the unified recipe gave 0.358 on draw 0 (0.420 ± 0.056
-  across three draws).
+  FloodNet 1 / 5 / 10 / 20 photos: −0.122 / −0.023 / −0.020 (inconclusive) / +0.028. RescueNet 5 / 10 photos:
+  −0.008 (inconclusive) / −0.023; 20 photos, with both models tuned on the same 30 photos: −0.006 (draw 0,
+  inconclusive), −0.064 and −0.057 (draws 3 and 4); 50 photos: +0.060 (eval100). Intervals spanning zero are
+  inconclusive. Under equal total label budgets, the RescueNet baseline trained on 30 additional support photos
+  and led at the compared budgets; that comparison does not isolate the causal effect of tuning photos. The
+  reference RescueNet 20-shot run (0.421 on eval100) used a longer schedule with val30 checkpoint selection; the
+  unified recipe gave 0.358 on draw 0 (0.420 ± 0.056 across three draws).
 - **Product-model choice (registered rule on val30 + confirm100).** A 50/50 probability mixture of Chameleon
   and self-trained DeepLabV3 with flips (full test mIoU 0.591 [0.556, 0.627], stranded F1 0.844, false-safe
   rate 0.052 [0.015, 0.107]). Under the CPU-only restriction, the three-seed DeepLabV3 ensemble with flips

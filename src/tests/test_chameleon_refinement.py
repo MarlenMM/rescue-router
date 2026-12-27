@@ -119,7 +119,7 @@ def test_rot_blur_and_copy_paste_shapes():
     assert Xo.shape == X.shape and torch.equal(Yo.sum(0), torch.ones(576, 768))
 
 
-def test_loss_defaults_equal_starter_bce():
+def test_loss_defaults_equal_plain_bce():
     g = torch.Generator().manual_seed(0)
     P = torch.randn(1, 5, 2, 1, 32, 32, generator=g)
     Y = (torch.rand(1, 5, 2, 1, 32, 32, generator=g) > 0.7).float()

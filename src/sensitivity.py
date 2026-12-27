@@ -1,4 +1,4 @@
-"""Router sensitivity and building detection (Batch 3). CPU only, FloodNet 50-shot (tuned decode) on eval100
+"""Router sensitivity and building detection. CPU only, FloodNet 50-shot (tuned decode) on eval100
 and RescueNet 20-shot on eval100.
 
     python src/sensitivity.py [--out results/routing/sensitivity]

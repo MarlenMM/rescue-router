@@ -132,7 +132,7 @@ class FloodDataset(CustomDenseDataset):
 
     @staticmethod
     def rotate_blur(X, Y, M):
-        """I15: rotation by up to +-30 degrees (p .5) and Gaussian blur (p .3) of a training crop."""
+        """Rotation by up to +-30 degrees (p .5) and Gaussian blur (p .3) of a training crop."""
         import torchvision.transforms.functional as TF
         from torchvision.transforms import InterpolationMode
         if np.random.rand() < 0.5:
@@ -146,7 +146,7 @@ class FloodDataset(CustomDenseDataset):
         return X, Y, M
 
     def copy_paste(self, X, Y, M):
-        """I19: paste the rare-class pixels of another random support photo (same size, random flips)."""
+        """Paste the rare-class pixels of another random support photo (same size, random flips)."""
         stem = self.stems[int(np.random.randint(len(self.stems)))]
         X2 = self.base_resizer(self.load_image(stem))
         Y2, M2 = self.load_label(stem)

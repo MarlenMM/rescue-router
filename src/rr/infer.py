@@ -93,7 +93,7 @@ def tiled_predict(model, X, tile=384, stride=192, batch=6, amp='none'):
 
 # ----------------------------------------------------------------------------- optional inference variants
 def predict_multiscale(model, X, scales=(1.0,), stride=192, amp='none'):
-    """I24/I25: tiled prediction at every scale (bilinear resize of the photo, probabilities resized back) and the
+    """Tiled prediction at every scale (bilinear resize of the photo, probabilities resized back) and the
     mean. scales == (1.0,) is exactly tiled_predict(model, X, stride=stride)."""
     import torch.nn.functional as F
     if tuple(scales) == (1.0,):
@@ -113,14 +113,14 @@ def predict_multiscale(model, X, scales=(1.0,), stride=192, amp='none'):
 
 
 def set_support_crop(view=0, weights=None):
-    """I1/I2: which support crop the next encode_support() builds (rr.data.FloodDataset class options)."""
+    """Which support crop the next encode_support() builds (rr.data.FloodDataset class options)."""
     from rr.data import FloodDataset
     FloodDataset.support_view = view
     FloodDataset.crop_weights = None if weights is None else torch.tensor(weights, dtype=torch.float32)
 
 
 def compile_encoder(model):
-    """I36: torch.compile every image-encoder block's forward (module objects and state-dict keys unchanged)."""
+    """torch.compile every image-encoder block's forward (module objects and state-dict keys unchanged)."""
     n = 0
     for blk in model.model.image_encoder.backbone.blocks:
         blk.forward = torch.compile(blk.forward, dynamic=False)
@@ -130,7 +130,7 @@ def compile_encoder(model):
 
 def load_finetuned_weights(model, ckpt):
     """Swap in another fine-tuned checkpoint of the same architecture (snapshots, weight averages) without
-    rebuilding the 3 GB model (I33). Returns the number of tensors loaded."""
+    rebuilding the 3 GB model. Returns the number of tensors loaded."""
     sd = torch.load(ckpt, map_location='cpu', weights_only=False)['state_dict']
     own = model.state_dict()
     bad = [k for k in sd if k not in own or own[k].shape != sd[k].shape]
@@ -141,7 +141,7 @@ def load_finetuned_weights(model, ckpt):
 
 
 def add_self_support(model, X, P, tau, hi=0.7, lo=0.2, amp='none', size=384):
-    """I3: append the photo's own most confident 384 crop, labelled with the model's confident pixels (channel prob
+    """Append the photo's own most confident 384 crop, labelled with the model's confident pixels (channel prob
     >= hi; 'other' where every channel < lo; the rest masked), to the encoded support set. Returns the state to
     restore with restore_support()."""
     import numpy as np
@@ -172,9 +172,9 @@ def restore_support(model, saved):
 
 def predict_views(model, load, ids, views=1, crop_weights=None, scales=(1.0,), stride=192, amp='none',
                   flip_dims=(), chunk=60, self_support=None):
-    """Probabilities (float32 (C, H, W) per id, in order) averaged over `views` support crops (I1), `scales` (I25)
-    and the tile stride (I24). load(i) -> (X, label). Images go in chunks so every view's support set is
-    encoded once per chunk. self_support = dict(tau=..., hi=.7, mix=False): I3, a second pass per photo with its own
+    """Probabilities (float32 (C, H, W) per id, in order) averaged over `views` support crops, `scales`
+    and the tile stride. load(i) -> (X, label). Images go in chunks so every view's support set is
+    encoded once per chunk. self_support = dict(tau=..., hi=.7, mix=False): a second pass per photo with its own
     confident crop added as a 51st support (mix: average both passes). Returns (probs list, labels list, support s)."""
     out, labs, t_sup = {}, {}, 0.0
     for c0 in range(0, len(ids), chunk):

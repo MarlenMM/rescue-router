@@ -1,7 +1,7 @@
 """Install or restore the refined FloodNet 50-shot Chameleon model as the headline run, reversibly. CPU.
 
-    python src/b13_switch.py install --final results/b13/final_run/rr --decode results/b13/r2/decode_wavg.json
-    python src/b13_switch.py restore            # back to the initial files (from the archive)
+    python src/chameleon_refinement_switch.py install --final results/b13/final_run/rr --decode results/b13/r2/decode_wavg.json
+    python src/chameleon_refinement_switch.py restore            # back to the initial files (from the archive)
 
 install:
   1. archive (once): results/kaggle_v2/rr/{preds,ckpt,decode,metrics,logs} files of floodnet_50shot_s0_stratified,

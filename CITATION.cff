@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below, and cite the models and datasets it builds on (references)."
-title: "Rescue Router: flood maps from 50 labelled drone photos and rescue routes to every house"
+title: "Rescue Router: flood maps from 50 labelled drone photos and simulated rescue routes"
 type: software
 authors:
   - family-names: Melis

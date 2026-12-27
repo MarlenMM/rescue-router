@@ -1,4 +1,4 @@
-"""Test-time flips for FloodNet 50-shot (Batch 7). CPU only, from the prediction caches.
+"""Test-time flips for FloodNet 50-shot. CPU only, from the prediction caches.
 
     python src/tta.py build  --flips results/kaggle_v2/flips/rr/preds      # write the averaged (tta4) caches
     python src/decode_tune.py --runs floodnet_50shot_s0_stratified_tta4    # re-tune the decode on val30 (TTA)
@@ -32,7 +32,7 @@ from rr.paths import RR_DATA  # noqa: E402
 RUN = 'floodnet_50shot_s0_stratified'
 TTA = RUN + '_tta4'
 # The headline run name holds the refined Chameleon model; the flips belong to the initial model, whose caches and
-# decode are kept as run <RUN>_pub (src/b13_switch.py). The flipped caches keep their original names.
+# decode are kept as run <RUN>_pub (src/chameleon_refinement_switch.py). The flipped caches keep their original names.
 BASE = RUN + '_pub' if os.path.exists(os.path.join('results/kaggle_v2/rr/preds', RUN + '_pub_floodnet_val_tune30.npz')) else RUN
 FLIPS = ('h', 'v', 'hv')
 NAMES = ['road_clear', 'road_flooded', 'bldg_flooded', 'bldg_dry', 'water']

@@ -273,7 +273,7 @@ def test_offroad_gate_blocks_wet_looking_land():
     assert Grid(m, p, offroad_maxwet=0.5).solve(base).status(target) == R.TRUCK
 
 
-# ---------------------------------------------------------------- physical rules (Batch 1), cell_m = 1 m
+# ---------------------------------------------------------------- physical rules, cell_m = 1 m
 WIDE = dict(cell_m=1.0, truck_halfwidth=1.0, boat_halfwidth=None, car_gap=None, canopy_gap=None, corner=True)
 
 
@@ -341,7 +341,7 @@ def test_boat_crosses_a_narrow_canopy_strip():
     assert sol.status(blds[0]) == R.FOOT and (1, 3) in [cell for cell, md in zip(r['cells'], r['modes']) if md == R.BOAT]
 
 
-# ---------------------------------------------------------------- confidence tiers and travel times (Batch 2)
+# ---------------------------------------------------------------- confidence tiers and travel times
 def test_tiers_nest_and_name():
     m = grid_map("""
         RRR....DDD

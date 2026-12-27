@@ -1,7 +1,7 @@
 [project]
 name = "rescue-router"
 version = "1.0.0"
-description = "Flood maps from 50 labelled drone photos and truck / boat / on-foot rescue routes to every house"
+description = "Flood maps from 50 labelled drone photos and simulated truck / boat / on-foot rescue routes"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"

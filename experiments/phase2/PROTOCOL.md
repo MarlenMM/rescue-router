@@ -1,5 +1,8 @@
 # Phase 2 Protocol (Pre-Registered Before Any Phase 2 GPU Run)
 
+First version 14 October 2026; Amendment 1, 14 October; Amendments 2 and 3, 15 October; Amendments 4 and 5,
+16 October. First GPU session: 16 October 2026, 08:41 KST.
+
 Written before the runs so that no experimental choice depends on their results. Procedural changes occurring
 after runs began are logged in the Deviation Log with their reasons. Compute budget: dual-T4 GPU sessions
 (30 h/week quota).
@@ -81,9 +84,9 @@ and replaces 0.3 only if its false-safe rate does not increase; results are then
 test with paired bootstrap (`src/router_sweep.py --splits val30,confirm100,eval100`). The cautious tier gate
 is re-selected on `val30 ∪ confirm100` by the same rule (largest gate with ≥ 99% confident-truck precision,
 `src/tiers.py`). F2 segmentation remains unaffected because confirm100 is never used to tune decode thresholds.
-Excluded non-candidates (measured on `results/routing/router_sweep/`): Platt-calibrated wetness (no change on
-eval100) and off-road distance caps (false-safe 0.119 → 0.010 at the cost of stranded F1 0.819 → 0.658, a
-trade-off already provided by the confident tier).
+Excluded non-candidates (measured on `results/routing/router_sweep/`, not included in this repository):
+Platt-calibrated wetness (no change on eval100) and off-road distance caps (false-safe 0.119 → 0.010 at the
+cost of stranded F1 0.819 → 0.658, a trade-off already provided by the confident tier).
 
 ## Model Choice (Added Before Any Phase 2 GPU Run, After A5)
 
@@ -137,7 +140,8 @@ quota from 9.8 h to 8.6 h, splitting two GPU lanes evenly, and running confirm10
    confident-truck precision on `val30 ∪ confirm100`, candidates are expanded with off-road reach limits
    `R ∈ {40, 20, 10}` m from predicted roads; among candidates reaching ≥ 99% precision, the one yielding the
    most confident houses is selected (`src/tiers.py --reach`). This affects only the confidence badge, not
-   route statuses or stranded F1.
+   route statuses or stranded F1. Added after the baseline's gate-only sweep had been seen, in which no gate
+   reached 99%.
 
 ## Amendment 2 (Procedural, Pre-Run)
 
@@ -176,9 +180,10 @@ labels alongside the plain COCO-pretrained baseline).
 
 For equal total label comparisons, baseline partners at `k + 30 = 35, 40, 50, 80` RescueNet photos (nested
 supports, val30 excluded) are reported next to Chameleon `k` (+ 30 tuning) in `src/curve_figure.py`
-(`curve_total.png`); no selection decision depends on them. Label-free (k-label prior-matched) decodes are
-also reported for RescueNet (`baseline_report.label_free_tau`, applied to raw probabilities because RescueNet
-uses no guided filter).
+(`curve_total.png`); no selection decision depends on them. The equal-total-label comparison was added after
+the first RescueNet point showed that Chameleon's lead at 20 photos came from its 30 tuning photos.
+Label-free (k-label prior-matched) decodes are also reported for RescueNet (`baseline_report.label_free_tau`,
+applied to raw probabilities because RescueNet uses no guided filter).
 
 ## Amendment 5 (Pre-Run)
 

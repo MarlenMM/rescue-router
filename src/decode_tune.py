@@ -87,7 +87,7 @@ def tune(probs, gts, ds):
 
 
 LABEL = {'default': 'τ=0.5', 'tau': 'tuned τ', 'tau_bldg': 'tuned τ + vote', 'tau_ctx': 'tuned τ + wet ctx',
-         'b13': 'B13: filter → τ → SAM'}
+         'b13': 'filter → τ → SAM'}
 
 
 def write_table(results, path):

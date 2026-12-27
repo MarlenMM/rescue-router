@@ -1,4 +1,4 @@
-"""Bootstrap confidence intervals over images (Batch 3). CPU only, from the prediction caches.
+"""Bootstrap confidence intervals over images. CPU only, from the prediction caches.
 
     python src/bootstrap_ci.py [--B 2000] [--out results/kaggle_v2/report/ci]
 

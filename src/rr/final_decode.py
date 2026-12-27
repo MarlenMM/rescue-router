@@ -1,9 +1,9 @@
 """Full decode chain for any consumer of prediction caches (route_eval, tiers, viewer export, Gradio, ...).
 
 A run's decode JSON (results/.../decode/<run>.json, key "chosen") may now carry, besides tau / bldg_t / ctx:
-  gf: [r, eps]  guided filter of the probabilities, guided by the grey photo (I30)
-  clean: [k, r] clean-up of the class map: components < k px filled from the nearest larger one, closing r (I29)
-  sam: {"mode": "grow", "min_area": 50}  SAM ViT-B outline refinement of the predicted buildings (I31)
+  gf: [r, eps]  guided filter of the probabilities, guided by the grey photo
+  clean: [k, r] clean-up of the class map: components < k px filled from the nearest larger one, closing r
+  sam: {"mode": "grow", "min_area": 50}  SAM ViT-B outline refinement of the predicted buildings
   classmaps: {"<split_file>": "<npz with ids + class maps>"}  precomputed final maps (the SAM step is expensive)
   argmax: true  argmax over the 5 channels + other (= 1 - their sum): softmax models (src/baseline_seg.py)
 Without these keys `decode_photo` is exactly rr.metrics.decode(probs, **chosen): every published number unchanged.

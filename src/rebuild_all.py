@@ -97,7 +97,7 @@ STEPS = {
                    f'{RT}/tta/decode_tta4.json'),
              route('floodnet', 'floodnet_test_full', f'{RT}/tta/pred_floodnet_50shot_tta4_full_default.json', TTA_FULL),
              py('tta.py', 'report')], ['decode', 'route_full'], 'report/tta/: test-time flips (not adopted)'),
-    'b13': ([py('b13_report.py')], ['decode'], 'report/b13/: Chameleon refinement comparison recomputed (val30 chain, paired test)'),
+    'refinement': ([py('chameleon_refinement_report.py')], ['decode'], 'report/b13/: Chameleon refinement comparison recomputed (val30 chain, paired test)'),
     # Registered product-model choices (PROTOCOL.md "Model choice"): with Chameleon and among baselines alone.
     'product_choice': ([py('ensemble.py', '--choose_on', 'val30,confirm100', '--baselines_only', '--baseline', REG),
                         py('ensemble.py', '--choose_on', 'val30,confirm100', '--baseline', REG),

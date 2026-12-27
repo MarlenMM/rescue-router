@@ -97,9 +97,9 @@ def parse():
     ap.add_argument('--ema', type=float, default=0.0, help='EMA decay of the trained tensors (0 = off)')
     ap.add_argument('--ema_from', type=int, default=0, help='first step whose snapshot also saves the EMA')
     ap.add_argument('--snap_from', type=int, default=0, help='--defer_val: no snapshots before this step')
-    ap.add_argument('--pseudo_list', default='', help='I20: supports/<name>.txt of pseudo-labelled train photos')
-    ap.add_argument('--pseudo_dir', default='', help='I20: folder with labels/<id>.png (pseudo_labels.py make)')
-    ap.add_argument('--lora', type=int, default=0, help='I9: LoRA rank on the image-encoder qkv (0 = off)')
+    ap.add_argument('--pseudo_list', default='', help='supports/<name>.txt of pseudo-labelled train photos')
+    ap.add_argument('--pseudo_dir', default='', help='folder with labels/<id>.png (pseudo_labels.py make)')
+    ap.add_argument('--lora', type=int, default=0, help='LoRA rank on the image-encoder qkv (0 = off)')
     ap.add_argument('--lora_lr', type=float, default=2e-4)
     ap.add_argument('--freeze_rest', action='store_true',
                     help='requires_grad only on the trained tensors (same updates; no weight grads for the frozen 3 GB)')
@@ -178,7 +178,7 @@ def main():
     run_root = build_run_folder(os.path.join(a.runs, run_id), data_root, supports,
                                 split_support=SUPPORT_SPLIT[a.dataset])
     pseudo = read_ids(os.path.join(a.drive, 'supports', f'{a.pseudo_list}.txt')) if a.pseudo_list else []
-    for rank, i in enumerate(pseudo, len(supports)):       # I20: training pool = supports + pseudo-labelled photos
+    for rank, i in enumerate(pseudo, len(supports)):       # training pool = supports + pseudo-labelled photos
         os.symlink(os.path.join(data_root, SUPPORT_SPLIT[a.dataset], 'images', f'{i}.jpg'),
                    os.path.join(run_root, 'train', 'images', f'{rank:03d}_{i}.jpg'))
         os.symlink(os.path.join(a.pseudo_dir, 'labels', f'{i}.png'), os.path.join(run_root, 'train', 'labels', f'{rank:03d}_{i}.png'))
@@ -218,7 +218,7 @@ def main():
         from rr.compat import enable_grad_checkpointing
         print(f'[{run_id}] gradient checkpointing on {enable_grad_checkpointing(model)} encoder blocks', flush=True)
     lora_names = []
-    if a.lora:                                  # I9: adapters injected before the optimizer is built
+    if a.lora:                                  # LoRA: adapters injected before the optimizer is built
         from rr.lora import inject_lora
         lora_names = inject_lora(model, a.lora, 2 * a.lora)
         cfg.rr_lora = model.config.rr_lora
@@ -299,7 +299,7 @@ def main():
                 loss, _ = model.learner.compute_loss(Y_pred, Y_q, M_q)
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
-        else:                                   # I11: k micro-batches per optimizer step
+        else:                                   # --accum: k micro-batches per optimizer step
             optimizer.zero_grad(set_to_none=True)
             losses = []
             for j in range(a.accum):

@@ -1,6 +1,6 @@
 """Paired full-test comparison of the refined Chameleon FloodNet setup against the initial recipe. CPU.
 
-    python src/b13_final_check.py --new_full <preds part1>,<preds part2> --decode results/b13/r2/decode_wavg.json \
+    python src/chameleon_refinement_test.py --new_full <preds part1>,<preds part2> --decode results/b13/r2/decode_wavg.json \
         [--sam ~/rr_data/weights/sam_vit_b_01ec64.pth] [--out results/b13/final]
 
 Old = initial FloodNet 50-shot full-test cache + its tuned-tau decode. New = the weight-averaged checkpoint's
@@ -27,7 +27,7 @@ from rr.metrics import WET, confusion, decode, gt_classes, summarize  # noqa: E4
 from rr.paths import RR_DATA, SAM_WEIGHTS  # noqa: E402
 
 NAMES = ['road_clear', 'road_flooded', 'bldg_flooded', 'bldg_dry', 'water']
-_PUB = '_pub' if os.path.exists('results/kaggle_v2/rr/decode/floodnet_50shot_s0_stratified_pub.json') else ''  # after b13_switch
+_PUB = '_pub' if os.path.exists('results/kaggle_v2/rr/decode/floodnet_50shot_s0_stratified_pub.json') else ''  # after chameleon_refinement_switch
 OLD_CACHE = f'results/kaggle_v2/rr/preds/floodnet_50shot_s0_stratified{_PUB}_floodnet_test_full_fp16.npz'
 OLD_DECODE = f'results/kaggle_v2/rr/decode/floodnet_50shot_s0_stratified{_PUB}.json'
 

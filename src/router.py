@@ -53,7 +53,7 @@ TRUCK, BOAT, FOOT, ISOLATED = 0, 1, 2, 3
 STATUS = ('TRUCK', 'BOAT', 'FOOT', 'ISOLATED')
 
 # truck: drivable classes; boat: navigable classes; wall: never entered; risk: channels in the
-# risk-aware truck cost; hazard: GT classes a truck must never drive on (route safety, §5.4);
+# risk-aware truck cost; hazard: GT classes a truck must never drive on (route safety);
 # walk: classes people can cross on foot besides dry land (RescueNet debris); cell_m: ground size of a
 # 4-px cell at 768x576, from the labelled cars (median car 1.8 m wide): RescueNet 7.7 cm/px -> 0.31 m;
 # FloodNet flies at two heights (ids 7000-7999: 16.6 cm/px, most others ~8.5) -> the larger cell, 0.66 m,
@@ -69,7 +69,7 @@ DEFAULTS = dict(lam=5.0, boat_cost=3.0, launch=40.0, boat_p=0.5, offroad=4.0, of
                 truck_halfwidth=1.25, boat_halfwidth=0.8, car_gap=2.0, canopy_gap=3.0, canopy_cost=2.0, corner=True)
 POINT_VEHICLES = dict(truck_halfwidth=None, boat_halfwidth=None, car_gap=None, canopy_gap=None, corner=False)
 
-# confidence tiers of a house on a predicted map (Batch 2, src/tiers.py): truck-reachable even with the cautious
+# confidence tiers of a house on a predicted map (src/tiers.py): truck-reachable even with the cautious
 # off-road gate -> CONFIDENT_TRUCK; only with the tuned gate -> PROBABLE_TRUCK (check first); else its status
 TIERS = ('CONFIDENT_TRUCK', 'PROBABLE_TRUCK', 'BOAT', 'FOOT', 'ISOLATED')
 

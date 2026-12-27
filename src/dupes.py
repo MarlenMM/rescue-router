@@ -1,4 +1,4 @@
-"""Near-duplicate check (Batch 3): do test photos show the same ground as the labelled support photos?
+"""Near-duplicate check: do test photos show the same ground as the labelled support photos?
 CPU only. FloodNet's official split puts neighbouring frames of one flight on both sides (e.g. test 7085 /
 support 7081), so a few test scenes may have been "seen" through the supports.
 

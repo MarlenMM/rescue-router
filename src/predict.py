@@ -51,11 +51,11 @@ def main():
     ap.add_argument('--channel_chunk', type=int, default=5)
     ap.add_argument('--amp', default='none', choices=['none', 'fp16'])
     ap.add_argument('--flip', default='none', choices=['none', 'h', 'v', 'hv'])
-    ap.add_argument('--views', type=int, default=1, help='I1: support views averaged')
-    ap.add_argument('--crop_weights', default='', help='I2: support-crop channel weights, e.g. 1,3,3,3,1')
-    ap.add_argument('--stride', type=int, default=192, help='I24: tile stride')
-    ap.add_argument('--scales', default='1', help='I25: comma list of query scales, e.g. 1,1.25')
-    ap.add_argument('--compile', action='store_true', help='I36: torch.compile the image-encoder blocks')
+    ap.add_argument('--views', type=int, default=1, help='support views averaged')
+    ap.add_argument('--crop_weights', default='', help='support-crop channel weights, e.g. 1,3,3,3,1')
+    ap.add_argument('--stride', type=int, default=192, help='tile stride')
+    ap.add_argument('--scales', default='1', help='comma list of query scales, e.g. 1,1.25')
+    ap.add_argument('--compile', action='store_true', help='torch.compile the image-encoder blocks')
     ap.add_argument('--tag', default='', help='suffix of the cache name for non-default options')
     ap.add_argument('--data', default=os.environ.get('RR_DATA', 'data'))
     ap.add_argument('--runs', default=os.environ.get('RR_RUNS', 'runs_data'))
@@ -70,7 +70,7 @@ def main():
     from rr.metrics import WET, confusion, decode, gt_classes, summarize
 
     ck = torch.load(a.ckpt, map_location='cpu', weights_only=False)['hyper_parameters']['config']
-    ck_shot = ck.eval_shot if (getattr(ck, 'eval_shot', 0) or 0) > 0 else ck.shot    # = ck.shot except I20 runs
+    ck_shot = ck.eval_shot if (getattr(ck, 'eval_shot', 0) or 0) > 0 else ck.shot    # = ck.shot except pseudo-label runs
     shot = a.eval_shot or ck_shot
     run_id = os.path.splitext(os.path.basename(a.ckpt))[0]
     tag = f'{run_id}_{a.split_file}' + ('' if shot == ck_shot else f'_es{shot}') + (f'_n{a.limit}' if a.limit else '') \

@@ -1,15 +1,16 @@
 """Score every Chameleon GPU variant on val30 with the fixed adoption rule. CPU only.
 
-    python src/b13_decide.py --dirs results/b13/r1a/rr,results/b13/r1b/rr,results/b13/colab [--out results/b13/decide]
+    python src/chameleon_refinement_decide.py --dirs results/b13/r1a/rr,results/b13/r1b/rr,results/b13/colab \
+        [--out results/b13/decide]
 
 For every val30 cache found (training variants: each snapshot + EMA; prediction variants of the published model):
   * tuned-tau decode re-tuned on val30 (decode_tune rule: drivable precision not below the tau 0.5 decode's);
   * the stacked no-cost decode (guided filter r4 eps 1e-3 -> two-step t_w .2 -> clean-up), tau and clean-up re-tuned.
 Per training run the snapshot is chosen as in the published pipeline (select_ckpt: best val30 mIoU at tau .5 among
-the plain snapshots); its EMA (I17) is a separate row. Deltas: vs the published model (.4835 tuned tau / .5038
-stacked, the rule's reference) and vs the I34 control run (attribution: same 1000-step schedule).
+the plain snapshots); its EMA is a separate row. Deltas: vs the published model (.4835 tuned tau / .5038
+stacked, the rule's reference) and vs the control run (attribution: same 1000-step schedule).
 Rule: no running cost -> kept if delta >= 0 and drivable precision not lower; running cost -> delta >= +.01.
-Writes <out>/decide.json and <out>/decide.md.
+Writes <out>/decide.json and <out>/decide.md. In run names and result paths, b13 is the tag of these refinement runs.
 """
 
 import argparse
@@ -31,12 +32,12 @@ from rr.paths import RR_DATA  # noqa: E402
 REF = dict(tau=0.48354, stacked=0.50382, dp_tau=0.5686, dp_stacked=0.5991)
 COST = {'ctlavg': '2x prediction', 'v2': '2x prediction', 'st128': '2x prediction', 'sc1-1.25': '3x prediction', 'self': '2x prediction',
         'wavg': 'none', 'cw': 'none', 'comp': 'none'}
-IDEA = {'ctlavg750-1000': 'I22 snapshot average of the control (750+1000)', 'b13ctl': 'I34 control (1000 steps, freeze_rest)', 'b13rare': 'I12+I13 rare-class weights + crops',
-        'b13dice': 'I14 Dice term', 'b13ld': 'I5 label decoder tuned (+I7 head)', 'b13reg': 'I15+I18+I19 regularisers',
-        'b13lr2': 'I16 lr 2x', 'b13rp': 'I6 relpos tuned', 'b13bal': 'I4 class-balanced supports',
-        'b13ep4': 'I10 authors episodes (2+2, 500 steps)', 'b13sa': 'I8 separate alpha',
-        'cw13331': 'I2 support crop weights 1,3,3,3,1', 'wavg1500-2000': 'I23 weight average step 1500+2000',
-        'v2': 'I1 two support views', 'comp': 'I36 torch.compile', 'st128': 'I24 stride 128', 'sc1-1.25': 'I25 scales 1+1.25'}
+IDEA = {'ctlavg750-1000': 'snapshot average of the control (750+1000)', 'b13ctl': 'control (1000 steps, freeze_rest)', 'b13rare': 'rare-class weights + crops',
+        'b13dice': 'Dice term', 'b13ld': 'label decoder tuned (+ head)', 'b13reg': 'regularisers',
+        'b13lr2': 'lr 2x', 'b13rp': 'relpos tuned', 'b13bal': 'class-balanced supports',
+        'b13ep4': 'upstream episodes (2+2, 500 steps)', 'b13sa': 'separate alpha',
+        'cw13331': 'support crop weights 1,3,3,3,1', 'wavg1500-2000': 'weight average step 1500+2000',
+        'v2': 'two support views', 'comp': 'torch.compile', 'st128': 'stride 128', 'sc1-1.25': 'scales 1+1.25'}
 
 
 def stacked_tune(probs, gts, imgs, workers, tau0):
@@ -118,9 +119,9 @@ def main():
         best = max(plain, key=lambda r: r['miou_tau'])
         chosen.append(dict(best, label=f"{IDEA.get(run, run)} (step {best['step']})"))
         # EMA rows get the (slow) stacked decode only if they are not already worse with the tuned tau
-        chosen += [dict(r, label=f"I17 EMA of {run} (step {r['step']})") for r in rows if r['run'] == run and r['ema']
+        chosen += [dict(r, label=f"EMA of {run} (step {r['step']})") for r in rows if r['run'] == run and r['ema']
                    and r['miou_tau'] >= best['miou_tau']]
-        log_only.extend(dict(r, label=f"I17 EMA of {run} (step {r['step']})") for r in rows if r['run'] == run and r['ema']
+        log_only.extend(dict(r, label=f"EMA of {run} (step {r['step']})") for r in rows if r['run'] == run and r['ema']
                         and r['miou_tau'] < best['miou_tau'])
     chosen += [dict(r, label=IDEA.get(r['run'], r['run'])) for r in rows if r['kind'] == 'predict']
     for r in chosen:

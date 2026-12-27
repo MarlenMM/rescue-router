@@ -126,22 +126,29 @@ Chameleon also used 30 tuning photos in this comparison.
 | 20 | **+0.028** [+0.001, +0.054] DeepLabV3 | Chameleon ahead on 2 of 3 photo draws |
 | 50 | **+0.074** [+0.045, +0.107] DeepLabV3 | **+0.060** [+0.014, +0.108] DeepLabV3 (100-photo subset) |
 
+Fourteen FloodNet test photos are [near-duplicates](DATA.md#splits-and-support-sets) of training photos.
+Without these 14 photos the 20-photo FloodNet difference becomes inconclusive (+0.022 [−0.001, +0.045]).
+The other FloodNet rows keep their conclusions.
+
 - **FloodNet.** Chameleon led with 1 and 5 training photos. The difference was inconclusive at 10.
   DeepLabV3 led at 20 and 50. At 50 it also improved cut-off F1 by 0.060 [+0.015, +0.115] and reduced
-  false-safe predictions from 11.1% to 8.1% ([routing curve](media/learning-curve-routing.png)).
+  false-safe predictions from 11.1% to 8.1%
+  ([routing curve on the 100-photo subset](media/learning-curve-routing.png)).
 - **RescueNet.** Chameleon led at 10 training photos and on two of three draws at 20. Under the
   [same total label budget](media/learning-curve-total-labels.png), DeepLabV3 trained on 30 additional
   support photos (excluding the 30 tuning photos) and scored higher at the compared budgets. That comparison
   changes both which images are used and how they are used, so it cannot isolate the effect of tuning.
 - **Stability.** Across five FloodNet runs at 50 photos, 100-photo mIoU was 0.487 ± 0.054 for Chameleon
-  and 0.555 ± 0.014 for DeepLabV3, with DeepLabV3 ahead in all five runs.
-- **Validation.** Chameleon scored 0.516 on the original 30 validation photos and 0.502 on 100 additional
-  validation photos. The drop passed the pre-specified 0.030 check, though overfitting remains possible.
+  and 0.555 ± 0.014 for DeepLabV3, both with thresholds tuned on the same 30 photos. DeepLabV3 was ahead
+  in all five runs.
+- **Validation.** With the same decoding, Chameleon scored 0.519 on the original 30 validation photos and
+  0.502 on 100 additional validation photos. The drop passed the pre-specified 0.030 check, though
+  overfitting remains possible.
 - **Model selection.** The pre-registered rule selected an equal mixture of Chameleon and self-trained
   DeepLabV3. Restricting candidates to CPU models selected the three-seed ensemble. The paired mIoU
   difference (mixture minus ensemble) was −0.026 [−0.053, +0.001], so the evidence did not distinguish their mIoU.
 
-**Which data informed decisions?** Before Phase 2, a [paired test on all 448 FloodNet photos](src/b13_final_check.py)
+**Which data informed decisions?** Before Phase 2, a [paired test on all 448 FloodNet photos](src/chameleon_refinement_test.py)
 governed adoption of the refined Chameleon model. Phase 2 pooled 30 and 100 validation photos to select
 FloodNet routing gates and model combinations. A [subsequent comparison](experiments/rescuenet_ensemble.py)
 evaluated the RescueNet 100-photo test subset (Chameleon 0.421, ensemble 0.373). The viewer opens both
@@ -151,7 +158,7 @@ datasets on Chameleon. See the [data card](DATA.md).
 
 | Model | Labelled Photos | mIoU [95% CI] | Cut-Off Houses F1 | False-Safe Rate | Runs On |
 |---|---|---|---|---|---|
-| **DeepLabV3 ensemble + flips** (switch) | 50 + 30 | **0.617** [0.583, 0.652] | 0.817 | 0.068 | CPU, ~4 s |
+| **DeepLabV3 ensemble + flips** (switch) | 50 + 30 | **0.617** [0.583, 0.652] | 0.817 | 0.068 | CPU, about 12× one network |
 | Chameleon + DeepLabV3 mix (registered choice) | 50 + 30 | 0.591 [0.556, 0.627] | **0.844** | 0.052 | GPU + CPU |
 | LR-ASPP-MobileNetV3, self-trained (browser) | 50 + 30 | 0.601 | — | — | browser, < 1 s |
 | DeepLabV3-ResNet50, one network | 50 | 0.581 [0.545, 0.617] | 0.813 | 0.081 | CPU, 0.5 s |
@@ -258,6 +265,12 @@ Raw datasets, training outputs and prediction caches are separate inputs.
 | Check saved reports | `uv run python src/rebuild_all.py --check` compares 14 Chameleon results and three DeepLabV3 ensemble results against saved reports, including full-test mIoU, cut-off F1 and false-safe rate. Use `--check --chameleon-only` for the Chameleon checks alone. |
 | Train or evaluate Chameleon | Requires a GPU, prepared data, the upstream [Chameleon](https://github.com/GitGyun/chameleon) codebase and its pretrained generalist checkpoint (`generalist.ckpt`). See [training](src/finetune.py) and [prediction](src/predict.py). |
 | Export the browser model | Place the released LR-ASPP `.pt` in `results/baselines/ckpt/` and its `.json` in `results/baselines/decode/`. With prepared FloodNet test images, run `uv run --locked --with onnx --with onnxruntime python src/export_onnx.py --out browser-export`. The [exporter](src/export_onnx.py) checks ONNX against PyTorch on three photos. |
+
+Four further scripts run on their own. [`chameleon_refinement_decide.py`](src/chameleon_refinement_decide.py)
+scores the Chameleon training and prediction variants on the 30 tuning photos.
+[`balanced_supports.py`](src/balanced_supports.py) builds a class-balanced list of 50 training photos.
+[`run_queue.py`](src/run_queue.py) runs a queue of GPU jobs and skips finished ones.
+[`rescuenet_mix.py`](experiments/rescuenet_mix.py) explores mixing Chameleon with DeepLabV3 on RescueNet.
 
 ## Repository layout
 

@@ -43,7 +43,7 @@ def main():
     st = px[[idx[i] for i in strat]].sum(0)
     print('channel share of labelled pixels   ' + ' '.join(f'{n:>13}' for n in NAMES))
     print('stratified (published)             ' + ' '.join(f'{v:13.3f}' for v in st / st.sum()))
-    print('balanced (I4)                      ' + ' '.join(f'{v:13.3f}' for v in tot / tot.sum()))
+    print('balanced                          ' + ' '.join(f'{v:13.3f}' for v in tot / tot.sum()))
     print('photos with the channel: strat     ' + ' '.join(f'{v:13d}' for v in (px[[idx[i] for i in strat]] > 0).sum(0)))
     print('photos with the channel: balanced  ' + ' '.join(f'{v:13d}' for v in (px[[idx[i] for i in chosen]] > 0).sum(0)))
     print(f'overlap with the stratified list: {len(set(chosen) & set(strat))} of {a.n}; wrote {a.out}')

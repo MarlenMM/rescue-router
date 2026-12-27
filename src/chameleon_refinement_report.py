@@ -1,12 +1,12 @@
 """Refinement report from the caches (CPU, ~3 min): the FloodNet 50-shot Chameleon switch, recomputed.
 
-    python src/b13_report.py [--out results/kaggle_v2/report/b13]
+    python src/chameleon_refinement_report.py [--out results/kaggle_v2/report/b13]
 
 1. val30 (where everything was chosen): the refined model with tuned τ, + guided filter, + SAM (the stored class maps),
    with building-detection F1 (the guard that removed the clean-up step) and drivable precision.
 2. Full test and eval100, paired bootstrap over photos (B 2000, seed 0): initial model + tuned decode vs the refined
    model with Chameleon only (guided filter → τ) and with SAM (stored class maps of the same chain).
-Old = run floodnet_50shot_s0_stratified_pub (the initial caches, kept by src/b13_switch.py); new = the headline run.
+Old = run floodnet_50shot_s0_stratified_pub (the initial caches, kept by src/chameleon_refinement_switch.py); new = the headline run.
 """
 
 import argparse
@@ -19,7 +19,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from b13_final_check import boot_diff  # noqa: E402
+from chameleon_refinement_test import boot_diff  # noqa: E402
 from postproc_sweep import guided_filter  # noqa: E402
 from rr.metrics import WET, confusion, decode, gt_classes, summarize  # noqa: E402
 from sensitivity import detect  # noqa: E402

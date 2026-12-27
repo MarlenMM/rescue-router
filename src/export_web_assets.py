@@ -163,7 +163,7 @@ def build_scene(dataset, img, probs, dec, gt=None, photo_id=None, split_file=Non
 
 def make_grids(s, lam=R.DEFAULTS['lam'], boat_cost=R.DEFAULTS['boat_cost']):
     """Routing grids as route_eval.py builds them: the prediction with the off-road gate, GT without; plus the
-    prediction with the cautious gate for the confidence tiers (Batch 2)."""
+    prediction with the cautious gate for the confidence tiers."""
     kw = dict(lam=lam, boat_cost=boat_cost)
     ds = s['dataset']
     out = dict(pred=R.Grid(*s['cells']['pred'], ds, offroad_maxwet=PRED_OFFROAD_MAXWET[ds], **kw),

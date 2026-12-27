@@ -157,7 +157,7 @@ h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: v
 .counter .split.check { color: var(--check); }
 .counter .split.stops { opacity: 0.85; }
 
-/* Batch 4: browsing all test photos, water probability layer, ghost route, link */
+/* browsing all test photos, water probability layer, ghost route, link */
 h2.sub { margin-top: 12px; }
 .browse-bar { display: flex; align-items: center; gap: 6px; }
 .browse-bar .seg { flex: 1; margin: 0; }
@@ -189,7 +189,7 @@ h2.sub { margin-top: 12px; }
   .all button .tag, .all button .cnt { display: none; }
 }
 
-/* Batch 5: colour-blind palette (Okabe-Ito; the class overlays are recoloured in app.js), house list */
+/* colour-blind palette (Okabe-Ito; the class overlays are recoloured in app.js), house list */
 :root.cb { --truck: #0072b2; --boat: #e69f00; --foot: #cc79a7; --check: #f0e442; --isolated: #111111; }
 :root.cb .st.isolated, :root.cb .badge.isolated { background: #111; }
 .h2-note { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 4px; }

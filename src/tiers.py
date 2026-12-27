@@ -1,4 +1,4 @@
-"""Confidence tiers for truck-reachable houses and the calibration of p_wet (Batch 2). CPU only, from caches.
+"""Confidence tiers for truck-reachable houses and the calibration of p_wet. CPU only, from caches.
 
     python src/tiers.py [--out results/routing/tiers]
     python src/tiers.py --results results/baselines --run baseline_deeplabv3_r50_50shot_s0 --argmax \

@@ -4,8 +4,8 @@
         --split val --variants '[{"name": "v2", "views": 2}, {"name": "st128", "stride": 128}, ...]' [predict.py paths]
 
 Variant keys: name (cache suffix), ckpt (another fine-tuned checkpoint of the same architecture, e.g. a snapshot or
-an avg_ckpt.py weight average: swapped in without rebuilding the model), views (I1), crop_weights (I2), stride (I24),
-scales (I25), self_support (I3: {"tau": [...], "hi": .7, "mix": false}), compile (I36; applied once and kept for the
+an avg_ckpt.py weight average: swapped in without rebuilding the model), views, crop_weights, stride,
+scales, self_support ({"tau": [...], "hi": .7, "mix": false}), compile (applied once and kept for the
 later variants, so put it last). Each variant writes
 preds/<run>_<split_file>_fp16_<name>.npz + metrics/<same>.json like predict.py (existing caches are skipped), plus
 the timing (support encoding, s per photo) and the peak memory. A failed variant (e.g. CUDA OOM) is logged and the

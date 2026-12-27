@@ -1,20 +1,20 @@
 """CPU post-processing sweep on FloodNet 50-shot val30 caches. CPU only.
 
-    python src/postproc_sweep.py [--only i22,i27,...] [--out results/b13/postproc]
+    python src/postproc_sweep.py [--only snapshots,bias,...] [--out results/b13/postproc]
 
 Every variant is scored on val30 with its own decode re-tuned on val30 (decode_tune.tune: per-channel tau by
 coordinate ascent, drivable precision not below the tau 0.5 decode's) and compared with the current model's
-tuned val30 (.4835, drivable precision .5686). Ideas:
-  I22  average the step-500/1000/1500/2000 snapshots' val30 probabilities (several subsets);
-  I27  additive per-class bias offsets (candidate if p_c + b_c >= .5, winner = largest p_c + b_c);
-  I28  two-step decode: wet vs dry first (W = max(p1,p2,p4) vs D = max(p0,p3), wet iff W >= t_w * (W + D)),
-       then the class inside the group by the tuned tau; 'other' if no channel passes its tau;
-  I29  clean-up after the tuned decode: components smaller than k px are filled from the nearest larger
-       component, then a closing of radius r on the road/water classes (closed pixels that were 'other' only);
-  I30  edge-aware refinement: a guided filter (He et al. 2010) on each probability channel, guided by the photo
-       (grey), then the decode re-tuned (dense CRF: pydensecrf does not build for Python 3.12, guided filter only);
-  I32  p_wet calibration (reliability table + ECE) of the routers' wet probability, for the record: the gates are
-       thresholds tuned on val30, so any monotone recalibration leaves the statuses unchanged; re-tune if the model changes.
+tuned val30 (.4835, drivable precision .5686). Ideas (the names --only takes):
+  snapshots      average the step-500/1000/1500/2000 snapshots' val30 probabilities (several subsets);
+  bias           additive per-class bias offsets (candidate if p_c + b_c >= .5, winner = largest p_c + b_c);
+  two_step       wet vs dry first (W = max(p1,p2,p4) vs D = max(p0,p3), wet iff W >= t_w * (W + D)),
+                 then the class inside the group by the tuned tau; 'other' if no channel passes its tau;
+  cleanup        after the tuned decode: components smaller than k px are filled from the nearest larger
+                 component, then a closing of radius r on the road/water classes (closed pixels that were 'other' only);
+  guided_filter  edge-aware refinement: a guided filter (He et al. 2010) on each probability channel, guided by the photo
+                 (grey), then the decode re-tuned (dense CRF: pydensecrf does not build for Python 3.12, guided filter only);
+  calibration    reliability table + ECE of the routers' wet probability, for the record: the gates are
+                 thresholds tuned on val30, so any monotone recalibration leaves the statuses unchanged; re-tune if the model changes.
 Writes <out>/postproc.json (all numbers) and <out>/postproc.md (the table for the "tried / kept / dropped" log).
 """
 
@@ -202,7 +202,7 @@ def main():
     ap.add_argument('--results', default='results/kaggle_v2/rr')
     ap.add_argument('--data', default=RR_DATA)
     ap.add_argument('--out', default='results/b13/postproc')
-    ap.add_argument('--only', default='base,i22,i27,i28,i29,i30,i32,combo')
+    ap.add_argument('--only', default='base,snapshots,bias,two_step,cleanup,guided_filter,calibration,combo')
     ap.add_argument('--workers', type=int, default=10)
     ap.add_argument('--cache', default=None, help='val30 cache of another model (default: the published one); the reference '
                     'becomes that model own tuned tau')
@@ -227,19 +227,19 @@ def main():
     if 'base' in only:
         rows.append(row('current model, tuned tau (reference)', 'base', dict(tau=tau0), r0))
 
-    if 'i27' in only:
+    if 'bias' in only:
         b, r = tune_bias(S)
-        rows.append(row('bias offsets (alone)', 'I27', dict(bias=b), r))
-        print('I27', b, round(r['miou'], 4), flush=True)
-    if 'i28' in only:
+        rows.append(row('bias offsets (alone)', 'bias', dict(bias=b), r))
+        print('bias', b, round(r['miou'], 4), flush=True)
+    if 'two_step' in only:
         best = None
         for t_w in (0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7):
             tau, r = tune_tau(S, 'two', dict(t_w=t_w), start=tau0)
-            print('I28 t_w', t_w, tau, round(r['miou'], 4), flush=True)
+            print('two_step t_w', t_w, tau, round(r['miou'], 4), flush=True)
             if best is None or r['miou'] > best[2]['miou']:
                 best = (t_w, tau, r)
-        rows.append(row('two-step decode (wet vs dry, then class)', 'I28', dict(t_w=best[0], tau=best[1]), best[2]))
-    if 'i29' in only:
+        rows.append(row('two-step decode (wet vs dry, then class)', 'two_step', dict(t_w=best[0], tau=best[1]), best[2]))
+    if 'cleanup' in only:
         best = None
         for k in (0, 50, 100, 200, 400, 800, 1600, 3200, 6400):
             for r_ in (0, 1, 2, 4, 6, 8):
@@ -248,22 +248,22 @@ def main():
                 r = S('clean', tau=tau0, k=k, r=r_)
                 if r['drivable_precision'] >= P_MIN - 1e-9 and (best is None or r['miou'] > best[2]['miou']):
                     best = (k, r_, r)
-        print('I29', best[:2], round(best[2]['miou'], 4), flush=True)
-        rows.append(row('clean-up (small specks filled, road/water closing)', 'I29', dict(tau=tau0, k=best[0], r=best[1]), best[2]))
+        print('cleanup', best[:2], round(best[2]['miou'], 4), flush=True)
+        rows.append(row('clean-up (small specks filled, road/water closing)', 'cleanup', dict(tau=tau0, k=best[0], r=best[1]), best[2]))
     S.close()
 
-    if 'i22' in only:
+    if 'snapshots' in only:
         snaps = {s: load_cache(pred(s), root)[0] for s in STEPS}
         for sub in ((1000, 1500), (1000, 1500, 2000), (500, 1000, 1500), (500, 1000, 1500, 2000), (1500, 2000)):
             avg = [np.mean([snaps[s][i] for s in sub], 0) for i in range(len(gts))]
             S2 = Scorer(avg, gts, a.workers)
             tau, r = tune_tau(S2)
             S2.close()
-            print('I22', sub, tau, round(r['miou'], 4), flush=True)
-            rows.append(row(f'average of snapshots {"+".join(map(str, sub))}', 'I22', dict(steps=sub, tau=tau), r,
+            print('snapshots', sub, tau, round(r['miou'], 4), flush=True)
+            rows.append(row(f'average of snapshots {"+".join(map(str, sub))}', 'snapshots', dict(steps=sub, tau=tau), r,
                             cost=f'{len(sub)}x prediction'))
         del snaps
-    if 'i30' in only:
+    if 'guided_filter' in only:
         imgs = [np.asarray(Image.open(os.path.join(root, 'val', 'images', f'{i}.jpg')).convert('L'), np.float32) / 255
                 for i in ids]
         for rad, eps in ((2, 1e-2), (2, 1e-3), (4, 1e-2), (4, 1e-3), (8, 1e-2), (8, 1e-3), (16, 1e-2), (16, 1e-1), (32, 1e-2)):
@@ -271,10 +271,10 @@ def main():
             S2 = Scorer(filt, gts, a.workers)
             tau, r = tune_tau(S2, start=tau0)
             S2.close()
-            print('I30 r', rad, 'eps', eps, tau, round(r['miou'], 4), flush=True)
-            rows.append(row(f'guided filter r={rad} eps={eps:g}', 'I30', dict(r=rad, eps=eps, tau=tau), r))
+            print('guided_filter r', rad, 'eps', eps, tau, round(r['miou'], 4), flush=True)
+            rows.append(row(f'guided filter r={rad} eps={eps:g}', 'guided_filter', dict(r=rad, eps=eps, tau=tau), r))
     if 'combo' in only:
-        # the no-cost winners stacked: guided filter (I30) -> two-step decode (I28) -> clean-up (I29), each re-tuned in order
+        # the no-cost winners stacked: guided filter -> two-step decode -> clean-up, each re-tuned in order
         imgs = [np.asarray(Image.open(os.path.join(root, 'val', 'images', f'{i}.jpg')).convert('L'), np.float32) / 255
                 for i in ids]
         for gf in (None, (2, 1e-2), (4, 1e-2), (4, 1e-3)):
@@ -298,7 +298,7 @@ def main():
             name = (f'guided filter r={gf[0]} eps={gf[1]:g} + ' if gf else '') + f'two-step t_w={t_w} + clean-up k={bk[0]} r={bk[1]}'
             print('COMBO', name, tau, round(bk[2]['miou'], 4), flush=True)
             rows.append(row(name, 'combo', dict(gf=gf, t_w=t_w, tau=tau, k=bk[0], r=bk[1]), bk[2]))
-    if 'i32' in only:
+    if 'calibration' in only:
         # p_wet = the routers' wet probability: max over the wet channels (road_flooded, bldg_flooded, water)
         bins = np.linspace(0, 1, 11)
         tot, conf, acc = np.zeros(10), np.zeros(10), np.zeros(10)
@@ -313,10 +313,10 @@ def main():
         ece = float(np.sum(np.abs(acc - conf)) / tot.sum())
         rel = [dict(bin=f'{bins[i]:.1f}-{bins[i + 1]:.1f}', n=int(tot[i]), mean_p=float(conf[i] / max(tot[i], 1)),
                     frac_wet=float(acc[i] / max(tot[i], 1))) for i in range(10)]
-        rows.append(dict(name='p_wet calibration (val30)', idea='I32', params=dict(ece=ece, reliability=rel), cost='none',
+        rows.append(dict(name='p_wet calibration (val30)', idea='calibration', params=dict(ece=ece, reliability=rel), cost='none',
                          val30=None, delta=None, keep=None,
                          note='gates are val30-tuned thresholds: monotone recalibration changes no status; re-tune the gates if the model changes'))
-        print('I32 ECE', round(ece, 4), flush=True)
+        print('calibration ECE', round(ece, 4), flush=True)
 
     json.dump(rows, open(f_json, 'w'), indent=1)
     lines = ['| idea | variant | cost | val30 tuned mIoU | Δ vs .4835 | drivable P | kept |', '|---|---|---|---|---|---|---|']
