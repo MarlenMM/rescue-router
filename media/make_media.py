@@ -1,23 +1,22 @@
-"""Make the README media and the viewer's link-preview image from the static viewer (app/). CPU only, ~1 min.
+"""Make the README media and the viewer's link-preview image from the static viewer (app/). CPU only, a few minutes.
 
     python3 -m http.server 8766 --bind 127.0.0.1 --directory app &
     uv run --no-project --python 3.12 --with playwright --with pillow python media/make_media.py
 
 Drives the installed Google Chrome through Playwright (channel "chrome", no browser download). Writes:
-  media/hero.webp            DeepLabV3, FloodNet 7301 house 0: boat and foot; the labelled map; the swipe comparison
+  media/hero.webp            FloodNet 7590 house 0 from a chosen entry point: truck, boat and foot on the Chameleon map, then
+                             on the DeepLabV3 map; the swipe comparison with the labelled map
   media/upload.webp          "Try your own drone photo" on photos outside the viewer's 200 (the one with most boat houses)
   media/social-preview.jpg   1280x640, for the repository's social preview
   app/og.jpg                 the same image, the viewer's link preview
-Frames come from the Chrome DevTools screencast, resampled to a constant frame rate; the cursor and its click
-ripple are drawn into the page (DOM), nothing else on the page is changed.
+The animation is filmed one frame at a time on a stepped page clock. The cursor and its click ripple are drawn into the
+page (DOM), nothing else on the page is changed; the camera moves are crops of the page.
 """
 import argparse
 import asyncio
-import base64
 import io
 import os
 import re
-import time
 
 from PIL import Image
 from playwright.async_api import async_playwright
@@ -53,6 +52,10 @@ CURSOR = r"""
 # screen point of a house badge (image pixels -> map container -> page)
 HOUSE_PT = """(id) => { const s = rr.state.s, b = s.blds.find(b => b.id === id),
   p = rr.map.latLngToContainerPoint(L.latLng(s.H - b.centroid[1], b.centroid[0])),
+  r = document.getElementById('map').getBoundingClientRect(); return [p.x + r.left, p.y + r.top]; }"""
+
+# screen point of an image pixel
+IMAGE_PT = """([x, y]) => { const p = rr.map.latLngToContainerPoint(L.latLng(rr.state.s.H - y, x)),
   r = document.getElementById('map').getBoundingClientRect(); return [p.x + r.left, p.y + r.top]; }"""
 
 
@@ -94,60 +97,65 @@ async def pick_house(page, want=(2, 1)):
     return best[1]
 
 
-class Screencast:
-    """Chrome DevTools screencast -> (timestamp, JPEG bytes) in memory."""
+class Film:
+    """Films the page frame by frame: the page clock moves 1/fps at a time, so speeds are the viewer's own on any computer.
+    The camera shows the whole page or a closer part of it: (left, top, width) in page pixels, always at the page's shape."""
 
-    def __init__(self, page):
-        self.page, self.frames = page, []
+    def __init__(self, page, fps, size, cursor):
+        self.page, self.fps, self.size, self.pos = page, fps, size, cursor
+        self.whole = self.view = (0, 0, page.viewport_size['width'])
+        self.path, self.frames = [], []
 
-    async def start(self, width):
-        self.cdp = await self.page.context.new_cdp_session(self.page)
-        self.cdp.on('Page.screencastFrame', self._frame)
-        await self.cdp.send('Page.startScreencast', {'format': 'jpeg', 'quality': 92, 'maxWidth': width,
-                                                     'maxHeight': 4000, 'everyNthFrame': 1})
+    async def start(self):
+        await self.page.mouse.move(*self.pos)
+        await self.page.clock.pause_at(await self.page.evaluate('Date.now()') + 500)
 
-    def _frame(self, p):
-        self.frames.append((p['metadata']['timestamp'], base64.b64decode(p['data'])))
-        asyncio.ensure_future(self.cdp.send('Page.screencastFrameAck', {'sessionId': p['sessionId']}))
+    async def frame(self):
+        n = len(self.frames)
+        await self.page.clock.run_for(round((n + 1) * 1000 / self.fps) - round(n * 1000 / self.fps))
+        im = Image.open(io.BytesIO(await self.page.screenshot(type='jpeg', quality=95))).convert('RGB')
+        if self.path:
+            self.view = self.path.pop(0)
+        k = im.width / self.whole[2]
+        x, y, w = (v * k for v in self.view)
+        self.frames.append(im.resize(self.size, Image.LANCZOS, box=(x, y, x + w, y + w * im.height / im.width)))
 
-    async def stop(self):
-        await asyncio.sleep(0.3)
-        await self.cdp.send('Page.stopScreencast')
+    def camera(self, view, seconds=0.25):
+        """move to a view during the next frames"""
+        n = round(seconds * self.fps)
+        self.path = [tuple(p + (q - p) * smooth(k / n) for p, q in zip(self.view, view)) for k in range(1, n + 1)]
 
-    def resample(self, t0, length, fps, size):
-        """constant-rate frames: at each tick the latest screencast frame at or before it"""
-        out, k = [], 0
-        for i in range(int(length * fps)):
-            t = t0 + i / fps
-            while k + 1 < len(self.frames) and self.frames[k + 1][0] <= t:
-                k += 1
-            out.append(Image.open(io.BytesIO(self.frames[k][1])).convert('RGB').resize(size, Image.LANCZOS))
-        return out
+    async def hold(self, seconds):
+        for _ in range(round(seconds * self.fps)):
+            await self.frame()
 
-
-class Cursor:
-    def __init__(self, page, x, y):
-        self.page, self.pos = page, [x, y]
-
-    async def glide(self, x, y, dur=0.55):
-        x0, y0 = self.pos
-        n, t_start = max(2, int(dur * 40)), time.time()
+    async def glide(self, x, y, seconds=0.6):
+        (x0, y0), n = self.pos, round(seconds * self.fps)
         for k in range(1, n + 1):
-            f = k / n
-            e = f * f * (3 - 2 * f)                                      # smoothstep
+            e = smooth(k / n)
             await self.page.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e)
-            d = t_start + dur * f - time.time()
-            if d > 0:
-                await asyncio.sleep(d)
-        self.pos = [x, y]
+            await self.frame()
+        self.pos = (x, y)
 
-    async def click(self, x, y, dur=0.55):
-        await self.glide(x, y, dur)
-        await self.page.mouse.down(); await asyncio.sleep(0.07); await self.page.mouse.up()
+    async def click(self, x, y, seconds=0.6):
+        await self.glide(x, y, seconds)
+        await self.page.mouse.down()
+        await self.frame()
+        await self.page.mouse.up()
 
-    async def click_el(self, sel, dur=0.55):
+    async def centre(self, sel):
         b = await self.page.locator(sel).first.bounding_box()
-        await self.click(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, dur)
+        return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+
+    async def scroll(self, dy, seconds):
+        n = round(seconds * self.fps)
+        for _ in range(n):
+            await self.page.mouse.wheel(0, dy / n)
+            await self.frame()
+
+
+def smooth(t):
+    return t * t * (3 - 2 * t)
 
 
 async def open_scene(ctx, url, w, h, dsf):
@@ -160,40 +168,57 @@ async def open_scene(ctx, url, w, h, dsf):
 
 
 async def hero(browser, base, out):
-    W, H, DSF, FPS, OUT = 1600, 900, 1.25, 12, (1280, 720)
+    """one house on two models: choose the entry point, then truck, boat and foot on each map, then the labelled map"""
+    W, H, DSF, FPS, OUT = 1280, 720, 1.5, 12, (1280, 720)
+    ENTRY, HOUSE = (602, 554), 0                                               # image pixels; the house's number in the scene
     ctx = await browser.new_context(device_scale_factor=DSF)
-    page = await open_scene(ctx, base + '#s=floodnet_7301&mo=b', W, H, DSF)
-    await page.evaluate("""() => { const b = document.getElementById('panelBody'), m = [...b.querySelectorAll('section')][1];
-      b.scrollTop = m.offsetTop - b.offsetTop - 4; }""")                         # panel at its Map section
-    await page.evaluate(FRAME)
+    await ctx.clock.install()
+    page = await open_scene(ctx, base + '#s=floodnet_7590', W, H, DSF)
+    await page.evaluate("""() => { const b = document.getElementById('panelBody'), e = document.getElementById('entryAuto');
+      b.scrollTop += e.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom + 40; }""")   # Entry point section
+    # all 14 houses between the cards and the panel; the right edge of the photo, without houses, runs under the panel
+    left, right = await page.evaluate("""() => { const m = rr.map, q = (s) => document.querySelector(s).getBoundingClientRect(),
+      l = q('.dock').right, r = q('#panel').left; m.options.zoomSnap = 0.05;
+      m.fitBounds([[0, 0], [rr.state.s.H, 690]], { animate: false, paddingTopLeft: [l - 4, 200],
+        paddingBottomRight: [innerWidth - r + 8, 22] }); return [l, r]; }""")
+    close = (0, H - (right - 6) * H / W, right - 6)                            # the cards and the photo, without the panel
     await page.wait_for_timeout(600)
-    hid = 0  # Match the README deep link to the boat route along the canal.
     await page.evaluate(CURSOR)
-    c = Cursor(page, W * 0.42, H * 0.5)
-    await page.mouse.move(*c.pos)
-    await page.wait_for_timeout(400)
-    rec = Screencast(page)
-    await rec.start(int(W * DSF))
-    t0 = time.time()
+    f = Film(page, FPS, OUT, (W * 0.62, H * 0.62))
+    await f.start()
+    house = await page.evaluate(HOUSE_PT, HOUSE)
 
-    async def at(t):
-        d = t0 + t - time.time()
-        if d > 0:
-            await asyncio.sleep(d)
-
-    await at(0.6); await c.click(*(await page.evaluate(HOUSE_PT, hid)), 0.8)   # select the canal route
-    await at(6.4); await c.click_el('.seg button[data-src="gt"]', 0.8)          # the same router on the labels
-    await at(8.6); await c.click_el('.seg button[data-src="swipe"]', 0.6)
-    b = await page.locator('#swipeHandle').bounding_box()
-    sx, sy = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
-    await at(9.6); await c.glide(sx, sy, 0.5)
-    await page.mouse.down(); await c.glide(sx - 260, sy, 1.2); await c.glide(sx + 120, sy, 1.2); await page.mouse.up()
-    await at(14.0)
-    await rec.stop()
-    frames = rec.resample(t0, 14.0, FPS, OUT)                                  # screencast clock = wall clock
-    frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / FPS), loop=0, quality=72,
-                   method=6, minimize_size=True)
-    print(f'{out}: {len(frames)} frames, {os.path.getsize(out) / 1e6:.1f} MB')
+    await f.hold(0.4)
+    await f.click(*await f.centre('#entryPick'))                               # choose where the team enters
+    await f.hold(0.2)
+    await f.click(*(await page.evaluate(IMAGE_PT, ENTRY)))
+    await f.hold(0.3)
+    f.camera(close)
+    await f.click(*house, 0.8)                                                 # Chameleon: truck, boat, on foot
+    await f.hold(6.0)
+    f.camera(f.whole)
+    await f.glide(W - 170, 90, 0.6)
+    await f.scroll(await page.evaluate("""() => document.getElementById('modelNote').parentElement.getBoundingClientRect().top
+      - document.getElementById('panelBody').getBoundingClientRect().top - 10"""), 0.8)
+    await f.click(*await f.centre('.seg button[data-model="b"]'), 0.5)         # DeepLabV3: the same trip on its own map
+    await page.wait_for_function("rr.state.s.model === 'b' && rr.state.sel && rr.state.s.status.other")
+    await f.hold(1.0)
+    f.camera(close)
+    await f.click(*house, 0.8)
+    await f.hold(6.0)
+    f.camera(f.whole)
+    await f.click(*await f.centre('.seg button[data-src="swipe"]'), 0.7)       # prediction against the labelled map
+    await f.hold(0.3)
+    x, y = await f.centre('#swipeHandle')
+    await f.glide(x, y, 0.5)
+    await page.mouse.down()
+    await f.glide(x - 190, y, 1.0)
+    await f.glide(x + 170, y, 1.4)
+    await page.mouse.up()
+    await f.hold(0.8)
+    f.frames[0].save(out, save_all=True, append_images=f.frames[1:], duration=round(1000 / FPS), loop=0, quality=72,
+                     method=6, minimize_size=True)
+    print(f'{out}: {len(f.frames)} frames, {len(f.frames) / FPS:.1f} s, {os.path.getsize(out) / 1e6:.2f} MB')
     await ctx.close()
 
 

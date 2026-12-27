@@ -19,13 +19,16 @@ Runtime Web).
 > labels. The datasets do not establish whether a real vehicle can reach a house.
 
 <p align="center">
-  <img src="media/hero.webp" width="900" alt="The Rescue Router viewer simulates a boat crossing and a short walk, then compares the prediction with the labelled map.">
+  <img src="media/hero.webp" width="900" alt="The Rescue Router viewer simulates a trip to one house by truck, then boat, then on foot, on the Chameleon map and on the DeepLabV3 map, then compares the DeepLabV3 map with the labelled map.">
 </p>
 
-*DeepLabV3 ensemble, FloodNet photo 7301, house 0.* Both datasets open on **Chameleon** by default. Switch
-models to compare the same scene, or map an uploaded drone photo locally in the browser with
-**LR-ASPP-MobileNetV3**. The viewer includes 200 test photos, English and Korean controls, CSV export and
-printable briefings.
+*FloodNet photo 7590, house 0, with a chosen entry point ([open this trip](https://marlenmm.github.io/rescue-router/#s=floodnet_7590&h=0&e=602,554)).*
+The simulated route changes from truck to boat to foot, first on the Chameleon map, then on the DeepLabV3 ensemble
+map. The last step compares the DeepLabV3 map with the labelled map.
+
+Both datasets open on **Chameleon** by default. Switch models to compare the same scene, or map an uploaded
+drone photo locally in the browser with **LR-ASPP-MobileNetV3**. The viewer includes 200 test photos, English
+and Korean controls, CSV export and printable briefings.
 
 ### FloodNet Results at a Glance
 
